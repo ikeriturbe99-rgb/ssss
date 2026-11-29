@@ -50,3 +50,28 @@ footer{text-align:center;color:var(--mu);font-size:13px;margin-top:26px}
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#1f2937;border:1px solid var(--bd);padding:10px 16px;border-radius:12px;font-size:14px;z-index:9;animation:up .3s both}
 .sk{height:16px;border-radius:8px;background:linear-gradient(90deg,#161d2b,#1f2937,#161d2b);background-size:200% 100%;animation:sh 1.2s infinite;margin:8px 0}@keyframes sh{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ---- Club de Creadores ---- */
+select{width:100%;background:#0b1018;color:var(--tx);border:1px solid var(--bd);border-radius:12px;padding:13px;font:inherit;margin:5px 0 12px;appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--mu) 50%),linear-gradient(135deg,var(--mu) 50%,transparent 50%);background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-size:6px 6px;background-repeat:no-repeat}
+select:focus{outline:2px solid var(--cy);border-color:transparent}
+.club-hero{background:linear-gradient(160deg,#1b1636,#121721);border-color:#8b5cf666}
+.club-hero .pct{font:700 54px "Chakra Petch",sans-serif;color:var(--cy);line-height:1}
+.club-hero .pct small{font-size:16px;color:var(--mu);font-weight:600;margin-left:6px}
+.crgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cr{border:1px solid var(--bd);border-radius:14px;padding:14px;background:#0f1520;display:flex;flex-direction:column;gap:8px}
+.cr strong{font-family:"Chakra Petch",sans-serif;font-size:17px;word-break:break-word}
+.plat{align-self:flex-start;font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;background:#00d2ff22;color:var(--cy);letter-spacing:.5px}
+.code{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#0b1018;border:1px dashed #8b5cf6aa;border-radius:10px;padding:7px 8px 7px 10px;font:700 14px ui-monospace,Menlo,monospace;color:var(--cy)}
+.cr .row .s{flex:1;text-align:center}
+@media(max-width:420px){.crgrid{grid-template-columns:1fr}}
+.ok{color:var(--gr);font-size:14px;min-height:20px;margin-bottom:6px}
+/* ---- admin: asistente ---- */
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.mix{display:flex;height:22px;border-radius:99px;overflow:hidden;border:1px solid var(--bd);margin:8px 0 6px;background:#0b1018}
+.mix i{display:block;height:100%;transition:width .3s}.mix .a{background:var(--pu)}.mix .b{background:var(--cy)}.mix .c{background:var(--gr)}
+.lg{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mu);margin-bottom:10px}
+.lg b{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.bad{color:#ff7b7b;font-weight:700}.good{color:var(--gr);font-weight:700}
+.opt{border:1px solid var(--bd);border-radius:14px;padding:12px;margin:10px 0;background:#0f1520}
+.opt p{margin:0 0 8px}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #ffffff0a;font-size:14px}.kv b{font-variant-numeric:tabular-nums}
+.pcard{border:1px solid var(--bd);border-radius:14px;padding:12px;margin:10px 0;background:#0f1520}

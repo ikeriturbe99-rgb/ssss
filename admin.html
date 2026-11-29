@@ -10,8 +10,9 @@
 </head><body><div class="w" id="app"></div>
 <script>
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),p2=n=>String(n).padStart(2,'0');
-let T=sessionStorage.getItem('fnTok'),S=null,arm=null;
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+const R=x=>Math.round(x*100)/100,mx=x=>'$'+R(x).toLocaleString('es-MX',{maximumFractionDigits:2}),p1=x=>Math.round(x*10)/10;
+let T=sessionStorage.getItem('fnTok'),S=null,arm=null,OPTS=[];
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
 async function api(path,body){const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'content-type':'application/json',authorization:'Bearer '+T},body:body?JSON.stringify(body):undefined});
  const d=await r.json().catch(()=>({}));if(r.status===401&&path!=='login'){logout();throw new Error('Sesión vencida')}if(!r.ok)throw new Error(d.error||'Error');return d}
 function logout(){T=null;sessionStorage.removeItem('fnTok');login()}
@@ -21,14 +22,59 @@ function login(){$('#app').innerHTML=`<div class="top"><div class="logo">PANEL<b
  const go=async()=>{try{const d=await api('login',{user:$('#u').value,pass:$('#p').value});T=d.token;sessionStorage.setItem('fnTok',T);await load()}catch(e){$('#er').textContent=e.message}};
  $('#lg').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()}}
 async function load(){try{S=await api('admin-state');panel()}catch(e){if(T)toast(e.message)}}
-async function act(body){try{S=await api('admin',body);panel()}catch(e){toast(e.message)}}
+async function act(body,msg){try{S=await api('admin',body);panel();if(msg)toast(msg)}catch(e){toast(e.message)}}
+
+/* ---------- cuentas ---------- */
+const per=(s,price)=>s.commMode==='fixed'?+s.commFixed||0:price*(+s.commPct||0)/100;
+const conf=c=>S.players.filter(p=>p.paid&&p.ref===c.code).length;
+const owed=c=>R(conf(c)*per(S.settings,S.settings.price));
+function readSim(){return{price:+$('#m_price').value||0,prize:+$('#m_prize').value||0,mode:$('#m_mode').value,comm:+$('#m_comm').value||0,n:Math.max(1,Math.floor(+$('#m_n').value||1))}}
+function calc(v){const pa=v.price*v.prize/100,ca=v.mode==='fixed'?v.comm:v.price*v.comm/100,org=v.price-pa-ca;return{pa,ca,org,pC:v.price?ca/v.price*100:0,pF:v.price?org/v.price*100:0}}
+function simPaint(){
+ const v=readSim(),c=calc(v);$('#m_lbl').textContent=v.mode==='fixed'?'Comisión por referido ($ MXN)':'Comisión por creador (% del boleto)';
+ const bad=c.org<0,w=x=>Math.max(0,Math.min(100,x));
+ $('#sim').innerHTML=`<div class="mix"><i class="a" style="width:${w(v.prize)}%"></i><i class="b" style="width:${w(c.pC)}%"></i><i class="c" style="width:${bad?0:w(c.pF)}%"></i></div>
+ <div class="lg"><span><b style="background:var(--pu)"></b>Premios ${p1(v.prize)}%</span><span><b style="background:var(--cy)"></b>Creadores ${p1(c.pC)}%</span><span><b style="background:var(--gr)"></b>Para ti ${p1(c.pF)}%</span></div>
+ ${bad?'<p class="bad">⚠ El reparto pasa de 100%: no te quedaría nada (te faltan '+mx(-c.org)+' por boleto).</p>':`<p class="good">Te queda libre el ${p1(c.pF)}% (${mx(c.org)} por boleto) cuando el jugador viene con código.</p>`}
+ <div class="kv"><span>Por boleto: premio / creador / tú</span><b>${mx(c.pa)} / ${mx(c.ca)} / ${mx(c.org)}</b></div>
+ <div class="kv"><span>Con ${v.n} jugadores, todos con código</span><b>Tú: ${mx(v.n*c.org)}</b></div>
+ <div class="kv"><span>Con ${v.n} jugadores, ninguno con código</span><b>Tú: ${mx(v.n*(v.price-c.pa))}</b></div>
+ <div class="kv"><span>Premio total con ${v.n} jugadores</span><b>${mx(v.n*c.pa)}</b></div>`}
+
+/* ---------- optimizador ---------- */
+function parse(t){let x=t.toLowerCase().replace(/,/g,'');let n=null;const m=x.match(/(\d+)\s*jugadores?/);if(m){n=+m[1];x=x.replace(m[0],' ')}
+ const a=x.match(/(\d+(?:\.\d+)?)/);return{n,amt:a?+a[1]:null,intent:/ganar|ganancia|libre|quedar|sacar/.test(x)?'profit':/premio/.test(x)?'prize':null}}
+const ceil5=x=>Math.ceil(x/5)*5;
+function optimize(){
+ const q=$('#m_goal').value.trim(),o=parse(q),v=readSim(),N=o.n||v.n,out=[];
+ if(!o.intent||!o.amt)return $('#opt').innerHTML='<p class="mu">Escríbelo así: <em>“Quiero ganar mínimo $1,500 MXN libres con 30 jugadores”</em> o <em>“¿Cuánto debo cobrar si quiero dar $2,000 de premio?”</em></p>';
+ const fx=v.mode==='fixed',cm=(price)=>fx?v.comm:price*v.comm/100,free=(price,prize,comm)=>N*(price-price*prize/100-(fx?comm:price*comm/100));
+ if(o.intent==='profit'){const G=o.amt;
+  const d=fx?1-v.prize/100:1-(v.prize+v.comm)/100;
+  if(d>0){const raw=fx?(G/N+v.comm)/d:G/(N*d),pr=ceil5(raw);out.push({t:`Subir el precio a ${mx(pr)}`,d:`Manteniendo ${p1(v.prize)}% premios y la comisión actual, con ${N} jugadores (todos con código) te quedan libres ${mx(free(pr,v.prize,v.comm))}.`,a:{price:pr}})}
+  const pa=v.price-cm(v.price)-G/N;
+  if(pa>=0){const pp=Math.floor(pa/v.price*1000)/10;out.push({t:`Bajar premios a ${pp}%`,d:`Con boleto de ${mx(v.price)} y la comisión actual, el premio por jugador sería ${mx(v.price*pp/100)} y te quedan libres ${mx(free(v.price,pp,v.comm))} con ${N} jugadores.`,a:{prizePct:pp}})}
+  const cmax=v.price-v.price*v.prize/100-G/N;
+  if(cmax>=0){const cv=fx?Math.floor(cmax*100)/100:Math.floor(cmax/v.price*1000)/10;out.push({t:`Bajar la comisión a ${fx?mx(cv)+' por referido':cv+'%'}`,d:`Con boleto de ${mx(v.price)} y ${p1(v.prize)}% premios, te quedan libres ${mx(free(v.price,v.prize,cv))} con ${N} jugadores.`,a:fx?{commFixed:cv}:{commPct:cv}})}
+  if(!out.length)out.push({t:'Con esos porcentajes no alcanza',d:'Baja el % de premios o la comisión primero, o pide una meta más baja.'})}
+ else{const P=o.amt;
+  if(v.prize>0){const pr=ceil5(P/(N*v.prize/100));out.push({t:`Cobrar ${mx(pr)} por boleto`,d:`Con ${p1(v.prize)}% para premios y ${N} jugadores se juntan ${mx(N*pr*v.prize/100)} de premio. Te quedan libres ${mx(free(pr,v.prize,v.comm))} si todos usan código.`,a:{price:pr}})}
+  if(v.price>0){const pp=Math.ceil(P/(N*v.price)*1000)/10,f=free(v.price,pp,v.comm);out.push({t:`Subir premios a ${pp}% (boleto ${mx(v.price)})`,d:`Se juntan ${mx(N*v.price*pp/100)} de premio con ${N} jugadores. A ti te quedan ${mx(f)}${f<0?' (⚠ en negativo)':''}.`,a:{prizePct:pp}})}}
+ OPTS=out;$('#opt').innerHTML=out.map((x,i)=>`<div class="opt"><p><strong>${x.t}</strong></p><p class="mu sm">${x.d}</p>${x.a?`<button class="s gn" data-ap="${i}">Aplicar estos valores al torneo</button>`:''}</div>`).join('');
+ document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>act({action:'settings',settings:OPTS[+b.dataset.ap].a},'Valores aplicados al torneo'))}
+
+/* ---------- panel ---------- */
 function panel(){
- const s=S.settings,pd=S.players.filter(p=>p.paid).length,L=s.limit;
+ const s=S.settings,paidN=S.players.filter(p=>p.paid).length,gross=paidN*s.price,prizes=gross*s.prizePct/100;
+ const ap=S.creators.filter(c=>c.status==='approved'),pe=S.creators.filter(c=>c.status==='pending');
+ const comm=ap.reduce((a,c)=>a+owed(c),0),paidOut=ap.reduce((a,c)=>a+(+c.paidOut||0),0),net=gross-prizes-comm;
+ const fx=s.commMode==='fixed',cv=fx?s.commFixed:s.commPct;
  $('#app').innerHTML=`<div class="top"><div class="logo">PANEL<b>·MX</b></div><div class="soc"><a class="pill" href="/">Ver página</a><a class="pill" href="#" id="out">Salir</a></div></div>
- <div class="card"><h2>Resumen</h2><div class="g2"><div class="val big"><small>Recaudado</small><p>$${pd*s.price} MXN</p></div><div class="val big"><small>Lugares ocupados</small><p>${S.players.length} / ${L}</p></div></div></div>
+ <div class="card"><h2>Resumen</h2><div class="g2"><div class="val big"><small>Recaudado (confirmados)</small><p>${mx(gross)}</p></div><div class="val big"><small>Lugares ocupados</small><p>${S.players.length} / ${s.limit}</p></div></div></div>
+
  <div class="card"><h2>Control del torneo</h2>
  <label>Nombre</label><input id="f_name" value="${esc(s.name)}"><label>Fecha y hora de inicio</label><input id="f_date" type="datetime-local" value="${esc(s.date)}">
- <label>Premio del 1er lugar</label><input id="f_prize" value="${esc(s.prize)}">
+ <label>Premio del 1er lugar (texto que ve el público)</label><input id="f_prize" value="${esc(s.prize)}">
  <div class="g2"><div><label>Costo del boleto (MXN)</label><input id="f_price" type="number" min="0" value="${esc(s.price)}"></div><div><label>Límite de jugadores</label><input id="f_limit" type="number" min="1" value="${esc(s.limit)}"></div></div>
  <label>Reglas (una por renglón)</label><textarea id="f_rules" rows="5">${esc(s.rules)}</textarea>
  <label>Datos de cobro (Mercado Pago, CLABE, titular)</label><textarea id="f_bank" rows="3">${esc(s.bank)}</textarea>
@@ -37,18 +83,60 @@ function panel(){
  <label>Instagram (link completo)</label><input id="f_ig" value="${esc(s.ig)}" placeholder="https://instagram.com/tu_cuenta">
  <label>TikTok (link completo)</label><input id="f_tt" value="${esc(s.tt)}" placeholder="https://tiktok.com/@tu_cuenta">
  <div class="row"><button id="sv" class="s" style="flex:1;padding:13px">Guardar cambios</button><button id="tg" class="s ${s.open?'rd':'gn'}" style="flex:1;padding:13px">${s.open?'Cerrar inscripciones':'Abrir inscripciones'}</button></div></div>
- <div class="card"><h2>Jugadores</h2><div class="sc"><table><thead><tr><th>#</th><th>Epic ID</th><th>WhatsApp</th><th>Estatus</th><th></th></tr></thead><tbody>
- ${S.players.slice().sort((a,b)=>a.slot-b.slot).map(p=>`<tr><td>#${p2(p.slot)}</td><td>${esc(p.epic)}</td><td><a style="color:var(--cy)" target="_blank" rel="noopener" href="https://wa.me/52${esc(p.wa)}">${esc(p.wa)}</a></td>
+
+ <div class="card"><h2>Club de Creadores y Asistente Matemático</h2>
+ <p class="mu sm">Todo editable. Lo que queda libre para ti es lo que sobra después de premios y comisión.</p>
+ <div class="g3"><div><label>Precio ($ MXN)</label><input id="m_price" type="number" min="0" value="${esc(s.price)}"></div><div><label>% Premios</label><input id="m_prize" type="number" min="0" max="100" step="0.1" value="${esc(s.prizePct)}"></div><div><label>Jugadores esperados</label><input id="m_n" type="number" min="1" value="${esc(s.limit)}"></div></div>
+ <div class="g2"><div><label>Tipo de comisión</label><select id="m_mode"><option value="pct" ${fx?'':'selected'}>Porcentaje del boleto</option><option value="fixed" ${fx?'selected':''}>Monto fijo por referido</option></select></div><div><label id="m_lbl">Comisión</label><input id="m_comm" type="number" min="0" step="0.1" value="${esc(cv)}"></div></div>
+ <div id="sim"></div>
+ <button id="msave" style="margin:8px 0 4px">Guardar este reparto en el torneo</button>
+
+ <h2 style="margin-top:22px">Calcular reparto ideal</h2>
+ <input id="m_goal" placeholder="Ej. Quiero ganar mínimo $1,500 MXN libres con 30 jugadores" style="margin-bottom:8px">
+ <button id="mopt" class="s">Calcular reparto ideal</button><div id="opt"></div>
+
+ <h2 style="margin-top:22px">Balance en vivo</h2>
+ <div class="kv"><span>Jugadores confirmados</span><b>${paidN} de ${S.players.length}</b></div>
+ <div class="kv"><span>Dinero recaudado</span><b>${mx(gross)}</b></div>
+ <div class="kv"><span>Va a premios (${p1(s.prizePct)}%)</span><b>${mx(prizes)}</b></div>
+ <div class="kv"><span>Comisiones de creadores</span><b>${mx(comm)}</b></div>
+ <div class="kv"><span>Ya pagado a creadores</span><b>${mx(paidOut)}</b></div>
+ <div class="kv"><span>Por pagar a creadores</span><b>${mx(Math.max(0,comm-paidOut))}</b></div>
+ <div class="kv"><span><strong>Tu ganancia neta real</strong></span><b class="${net<0?'bad':'good'}">${mx(net)}</b></div></div>
+
+ <div class="card"><h2>Solicitudes del Club (${pe.length})</h2>
+ ${pe.map(c=>`<div class="pcard"><strong>${esc(c.name)}</strong> <span class="plat">${esc(c.platform)}</span><p class="mu sm" style="margin:6px 0"><a style="color:var(--cy)" target="_blank" rel="noopener" href="${esc(c.url)}">${esc(c.url)}</a><br>Seguidores: ${esc(c.followers)} · <a style="color:var(--cy)" target="_blank" rel="noopener" href="https://wa.me/52${esc(c.wa)}">${esc(c.wa)}</a></p>
+  <label>Código de Creador único</label><input id="cc_${esc(c.id)}" maxlength="16" autocapitalize="characters" value="${esc(c.name.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10))}">
+  <div class="row"><button class="s gn" data-ok="${esc(c.id)}">Aprobar</button><button class="s rd" data-no="${esc(c.id)}">${arm==='n'+c.id?'¿Seguro?':'Rechazar'}</button></div></div>`).join('')||'<p class="mu">No hay solicitudes pendientes.</p>'}</div>
+
+ <div class="card"><h2>Creadores aprobados (${ap.length})</h2>
+ ${ap.map(c=>{const o=owed(c),pd=+c.paidOut||0,left=R(o-pd),msg=encodeURIComponent(`Hola ${c.name}, te escribo de Torneos Fortnite MX. Tu comisión de ${mx(o)} por ${conf(c)} jugador(es) confirmado(s) con tu código ${c.code} ya está lista. ¡Gracias por ser parte del Club!`);
+  return `<div class="pcard"><strong>${esc(c.name)}</strong> <span class="plat">${esc(c.platform)}</span>
+  <div class="kv"><span>Código</span><b style="color:var(--cy)">${esc(c.code)}</b></div><div class="kv"><span>Jugadores confirmados</span><b>${conf(c)}</b></div>
+  <div class="kv"><span>Le toca cobrar</span><b>${mx(o)}</b></div><div class="kv"><span>Ya pagado</span><b>${mx(pd)}</b></div><div class="kv"><span>Pendiente</span><b class="${left>0?'bad':'good'}">${mx(Math.max(0,left))}</b></div>
+  <div class="row" style="margin-top:8px"><button class="s gn" data-cpay="${esc(c.id)}" ${left>0?'':'disabled'}>Marcar como pagado</button><a class="btn s gh" target="_blank" rel="noopener" href="https://wa.me/52${esc(c.wa)}?text=${msg}">WhatsApp</a><button class="s rd" data-crm="${esc(c.id)}">${arm==='r'+c.id?'¿Seguro?':'Quitar'}</button></div></div>`}).join('')||'<p class="mu">Aún no hay creadores aprobados.</p>'}</div>
+
+ <div class="card"><h2>Jugadores</h2><div class="sc"><table><thead><tr><th>#</th><th>Epic ID</th><th>WhatsApp</th><th>Código</th><th>Estatus</th><th></th></tr></thead><tbody>
+ ${S.players.slice().sort((a,b)=>a.slot-b.slot).map(p=>`<tr><td>#${p2(p.slot)}</td><td>${esc(p.epic)}</td><td><a style="color:var(--cy)" target="_blank" rel="noopener" href="https://wa.me/52${esc(p.wa)}">${esc(p.wa)}</a></td><td>${esc(p.ref||'—')}</td>
  <td><span class="tag ${p.paid?'t-ok':'t-w'}">${p.paid?'PAGADO':'PENDIENTE'}</span></td>
- <td><button class="s ${p.paid?'gh':'gn'}" data-pay="${esc(p.id)}">${p.paid?'Pendiente':'Marcar pagado'}</button> <button class="s rd" data-del="${esc(p.id)}">${arm==='d'+p.id?'¿Seguro?':'Liberar'}</button></td></tr>`).join('')||'<tr><td colspan="5" class="mu">Sin jugadores</td></tr>'}</tbody></table></div><br>
+ <td><button class="s ${p.paid?'gh':'gn'}" data-pay="${esc(p.id)}">${p.paid?'Pendiente':'Marcar pagado'}</button> <button class="s rd" data-del="${esc(p.id)}">${arm==='d'+p.id?'¿Seguro?':'Liberar'}</button></td></tr>`).join('')||'<tr><td colspan="6" class="mu">Sin jugadores</td></tr>'}</tbody></table></div><br>
  <button class="rd" id="rs">${arm==='reset'?'Confirmar: borrar TODA la lista':'Reiniciar torneo'}</button></div>`;
+
+ const g=i=>$('#f_'+i).value,two=(k,fn)=>{if(arm===k){arm=null;fn()}else{arm=k;panel();setTimeout(()=>{if(arm===k){arm=null;panel()}},4000)}};
  $('#out').onclick=e=>{e.preventDefault();logout()};
- const g=i=>$('#f_'+i).value;
- $('#sv').onclick=()=>act({action:'settings',settings:{name:g('name'),date:g('date'),prize:g('prize'),price:g('price'),limit:g('limit'),rules:g('rules'),bank:g('bank'),mp:g('mp'),wa:g('wa'),ig:g('ig'),tt:g('tt')}}).then(()=>toast('Guardado'));
+ $('#sv').onclick=()=>act({action:'settings',settings:{name:g('name'),date:g('date'),prize:g('prize'),price:g('price'),limit:g('limit'),rules:g('rules'),bank:g('bank'),mp:g('mp'),wa:g('wa'),ig:g('ig'),tt:g('tt')}},'Guardado');
  $('#tg').onclick=()=>act({action:'toggle'});
+ ['m_price','m_prize','m_n','m_mode','m_comm'].forEach(i=>$('#'+i).oninput=simPaint);simPaint();
+ $('#msave').onclick=()=>{const v=readSim(),c=calc(v);if(c.org<0)return toast('El reparto pasa de 100%. Ajústalo primero.');
+  act({action:'settings',settings:{price:v.price,prizePct:v.prize,commMode:v.mode,[v.mode==='fixed'?'commFixed':'commPct']:v.comm}},'Reparto guardado')};
+ $('#mopt').onclick=optimize;$('#m_goal').onkeydown=e=>{if(e.key==='Enter')optimize()};
+ document.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>act({action:'creatorApprove',id:b.dataset.ok,code:$('#cc_'+b.dataset.ok).value},'Creador aprobado'));
+ document.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>two('n'+b.dataset.no,()=>act({action:'creatorRemove',id:b.dataset.no})));
+ document.querySelectorAll('[data-crm]').forEach(b=>b.onclick=()=>two('r'+b.dataset.crm,()=>act({action:'creatorRemove',id:b.dataset.crm})));
+ document.querySelectorAll('[data-cpay]').forEach(b=>b.onclick=()=>act({action:'creatorPay',id:b.dataset.cpay},'Marcado como pagado'));
  document.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{const p=S.players.find(x=>x.id===b.dataset.pay);act({action:'pay',id:p.id,paid:!p.paid})});
- document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k='d'+b.dataset.del;if(arm===k){arm=null;act({action:'del',id:b.dataset.del})}else{arm=k;panel();setTimeout(()=>{if(arm===k){arm=null;panel()}},4000)}});
- $('#rs').onclick=()=>{if(arm==='reset'){arm=null;act({action:'reset'})}else{arm='reset';panel();setTimeout(()=>{if(arm==='reset'){arm=null;panel()}},5000)}};
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>two('d'+b.dataset.del,()=>act({action:'del',id:b.dataset.del})));
+ $('#rs').onclick=()=>two('reset',()=>act({action:'reset'}));
 }
 T?load():login();
 </script></body></html>

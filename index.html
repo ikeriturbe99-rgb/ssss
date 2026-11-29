@@ -21,6 +21,8 @@
   <input id="ep" maxlength="16" autocomplete="off" placeholder="Ej. Shadow_MX">
   <label for="wa">Tu WhatsApp (10 dígitos)</label>
   <input id="wa" inputmode="numeric" maxlength="10" placeholder="4431234567">
+  <label for="rc">Código de Creador (opcional)</label>
+  <input id="rc" maxlength="16" autocomplete="off" autocapitalize="characters" placeholder="Si un creador te invitó, escríbelo aquí">
   <p class="mu sm">Tu número solo lo ve el organizador. Lo usamos para mandarte el código de la sala. Nunca aparece en la tabla.</p>
   <div class="err" id="er" role="alert"></div>
   <button id="sub">Generar mi ticket</button>
@@ -36,6 +38,28 @@
     <div class="st"><b>3</b><div><strong>Salta al juego</strong><br><span class="mu">Cuando confirmemos tu pago, te mandamos el código de la sala privada.</span></div></div>
   </div>
 </div>
+
+<section id="club">
+ <div class="card club-hero">
+  <h2>Club de Creadores</h2>
+  <div class="pct" id="cpct"></div>
+  <p id="ctxt" style="margin-top:10px"></p>
+  <button id="cjoin" class="s" style="margin-top:4px">Quiero unirme al Club</button>
+ </div>
+ <div class="card" id="cform" hidden>
+  <h2>Solicitud de ingreso</h2>
+  <label for="cn">Nombre o Epic ID</label><input id="cn" maxlength="40" autocomplete="off">
+  <label for="cp">Plataforma principal</label>
+  <select id="cp"><option value="">Elige una…</option><option>Twitch</option><option>YouTube</option><option>TikTok</option><option>Kick</option></select>
+  <label for="cu">Enlace a tu canal</label><input id="cu" inputmode="url" autocapitalize="off" placeholder="https://...">
+  <label for="cf">Seguidores aproximados</label><input id="cf" maxlength="20" inputmode="numeric" placeholder="Ej. 5,000">
+  <label for="cw">Tu WhatsApp (10 dígitos)</label><input id="cw" inputmode="numeric" maxlength="10">
+  <p class="mu sm">Tu WhatsApp es privado: solo lo usa el organizador para avisarte si te aprueban y para pagarte tus comisiones.</p>
+  <div class="err" id="cer" role="alert"></div><div class="ok" id="cok" role="status"></div>
+  <button id="csub">Enviar solicitud</button>
+ </div>
+ <div class="card"><h2>Miembros oficiales del Club</h2><div id="cgal"></div></div>
+</section>
 
 <div class="card">
   <h2>Quiénes van</h2>
@@ -58,7 +82,7 @@ async function load(){try{const r=await fetch('/api/public',{cache:'no-store'});
 const isOpen=()=>P.settings.open&&P.players.length<P.settings.limit;
 function paint(){
  const s=P.settings,L=Math.max(1,s.limit),pd=P.players.filter(p=>p.paid).length,left=Math.max(0,L-P.players.length),open=isOpen();
- const soc=[];if(s.ig)soc.push(`<a class="pill" target="_blank" rel="noopener" href="${esc(s.ig)}">Instagram</a>`);if(s.tt)soc.push(`<a class="pill" target="_blank" rel="noopener" href="${esc(s.tt)}">TikTok</a>`);$('#soc').innerHTML=soc.join('');
+ const soc=['<a class="pill" href="#club">Club de Creadores</a>'];if(s.ig)soc.push(`<a class="pill" target="_blank" rel="noopener" href="${esc(s.ig)}">Instagram</a>`);if(s.tt)soc.push(`<a class="pill" target="_blank" rel="noopener" href="${esc(s.tt)}">TikTok</a>`);$('#soc').innerHTML=soc.join('');
  $('#hero').innerHTML=`<span class="badge ${open?'on':'off'}"><i></i>${open?'INSCRIPCIONES ABIERTAS':'CUPOS LLENOS'}</span><h1>${esc(s.name)}</h1>
  <p class="lead">${open?'Cupos limitados. Entras, juegas y si ganas, el premio es tuyo.':'Este torneo ya se llenó. Síguenos para el próximo.'}</p>
  <div class="cd" id="cd"></div>
@@ -67,7 +91,7 @@ function paint(){
  <div class="bar"><i style="width:${Math.min(100,pd/L*100)}%"></i></div><button id="go" ${open?'':'disabled'}>${open?'APARTAR MI LUGAR AHORA':'CUPOS LLENOS'}</button>`;
  $('#go').onclick=()=>{$('#reg').hidden=false;$('#reg').scrollIntoView({behavior:'smooth'});setTimeout(()=>$('#ep').focus(),400)};
  $('#rules').innerHTML=s.rules.split('\n').filter(Boolean).map(r=>`<li>${esc(r.replace(/^[•\-\s]+/,''))}</li>`).join('');
- list();ticket();clock();
+ list();ticket();clock();club();
  const w=$('#wafl');if(s.wa){w.hidden=false;w.href='https://wa.me/'+s.wa+'?text='+encodeURIComponent('Hola, tengo una duda sobre el torneo.')}
 }
 function list(){const q=$('#sq').value.trim().toLowerCase();$('#tb').innerHTML=P.players.filter(p=>p.epic.toLowerCase().includes(q)).sort((a,b)=>a.slot-b.slot).map(p=>`<tr><td>#${p2(p.slot)}</td><td>${esc(p.epic)}</td><td><span class="tag ${p.paid?'t-ok':'t-w'}">${p.paid?'LISTO PARA SALTAR':'ESPERANDO PAGO'}</span></td></tr>`).join('')||'<tr><td colspan="3" class="mu">Nadie por aquí todavía</td></tr>'}
@@ -77,7 +101,7 @@ function ticket(){
  const s=P.settings,pl=P.players.find(p=>p.slot===me.slot&&p.epic===me.epic);
  if(!pl){localStorage.removeItem('fnTicket');me=null;$('#tk').innerHTML='';return}
  const msg=encodeURIComponent(`Hola, soy ${pl.epic}, aparté el lugar #${p2(pl.slot)} para el torneo. Te mando mi comprobante de pago.`);
- $('#tk').innerHTML=`<div class="card"><div class="tk"><small class="mu">TU PASE DE BATALLA</small><div class="n">#${p2(pl.slot)}</div><strong>${esc(pl.epic)}</strong><br>
+ $('#tk').innerHTML=`<div class="card"><div class="tk"><small class="mu">TU PASE DE BATALLA</small><div class="n">#${p2(pl.slot)}</div><strong>${esc(pl.epic)}</strong><br>${me.ref?`<span class="mu sm">Código de Creador: <b style="color:var(--cy)">${esc(me.ref)}</b></span><br>`:''}
  <span class="stamp ${pl.paid?'paid':'pend'}">${pl.paid?'PAGADO · LISTO PARA SALTAR':'PENDIENTE DE PAGO'}</span>
  ${pl.paid?'<p>¡Listo! Te mandamos el código de la sala por WhatsApp antes de empezar.</p>':`<p>Paga <strong>$${esc(s.price)} MXN</strong> y manda tu comprobante:</p>
  ${s.mp?`<a class="btn mp" target="_blank" rel="noopener" href="${esc(s.mp)}">Pagar con Mercado Pago</a><p class="mu sm" style="margin-top:8px">o deposita con estos datos:</p>`:''}
@@ -86,13 +110,32 @@ function ticket(){
  <p class="mu sm" style="margin-top:10px">Si no mandas tu comprobante a tiempo, tu lugar se libera.</p>`}</div></div>`;
  const c=$('#cp');if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText(s.bank);toast('Datos copiados')}catch(e){toast('Mantén presionado para copiar')}}}
 $('#sq').oninput=()=>P&&list();
+function club(){
+ const s=P.settings,fx=s.commMode==='fixed';
+ $('#cpct').innerHTML=fx?`$${esc(s.commFixed)}<small>MXN por jugador confirmado</small>`:`${esc(s.commPct)}%<small>de comisión por jugador confirmado</small>`;
+ $('#ctxt').textContent=`Únete al Club oficial, obtén tu Código de Creador y gana ${fx?'un monto':'un porcentaje'} en efectivo por cada jugador confirmado que se inscriba usando tu código, además de promoción directa en nuestra página oficial.`;
+ const cs=P.creators||[];
+ $('#cgal').innerHTML=cs.length?`<div class="crgrid">${cs.map(c=>`<div class="cr"><span class="plat">${esc(c.platform)}</span><strong>${esc(c.name)}</strong>
+  <div class="code"><span>${esc(c.code)}</span><button class="s gh" data-code="${esc(c.code)}">Copiar código</button></div>
+  <div class="row"><a class="btn s gh" target="_blank" rel="noopener" href="${esc(c.url)}">Visitar canal</a></div></div>`).join('')}</div>`:'<p class="mu" style="margin:0">Muy pronto verás aquí a los primeros miembros oficiales.</p>';
+ document.querySelectorAll('[data-code]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.code);toast('Código copiado')}catch(e){toast('Mantén presionado para copiar')}})}
+$('#cjoin').onclick=()=>{$('#cform').hidden=false;$('#cform').scrollIntoView({behavior:'smooth'})};
+$('#csub').onclick=async()=>{const er=$('#cer'),ok=$('#cok'),b=$('#csub');er.textContent='';ok.textContent='';
+ const body={name:$('#cn').value,platform:$('#cp').value,url:$('#cu').value.trim(),followers:$('#cf').value,wa:$('#cw').value.trim()};
+ if(!body.platform)return er.textContent='Elige tu plataforma principal.';
+ b.disabled=true;b.textContent='Enviando…';
+ try{const r=await fetch('/api/creator-request',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}),d=await r.json();
+  if(!r.ok)er.textContent=d.error||'No se pudo enviar.';else{ok.textContent='¡Solicitud enviada! Si te aprobamos, te escribimos por WhatsApp con tu Código de Creador.';['cn','cu','cf','cw'].forEach(i=>$('#'+i).value='');$('#cp').value=''}
+ }catch(e){er.textContent='Sin conexión. Intenta otra vez.'}
+ b.disabled=false;b.textContent='Enviar solicitud'};
+{const r=(new URLSearchParams(location.search).get('ref')||'').toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,16);if(r){$('#rc').value=r;$('#reg').hidden=false}}
 $('#sub').onclick=async()=>{const er=$('#er'),b=$('#sub');er.textContent='';const epic=$('#ep').value.trim(),wa=$('#wa').value.trim();
  if(epic.length<3)return er.textContent='Escribe tu Epic ID (mínimo 3 caracteres).';
  if(!/^\d{10}$/.test(wa))return er.textContent='Tu WhatsApp debe tener 10 dígitos.';
  b.disabled=true;b.textContent='Apartando…';
- try{const r=await fetch('/api/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({epic,wa})}),d=await r.json();
+ try{const r=await fetch('/api/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({epic,wa,ref:$('#rc').value.trim()})}),d=await r.json();
   if(!r.ok){er.textContent=d.error||'No se pudo registrar.'}
-  else{me={slot:d.slot,epic:d.epic};localStorage.setItem('fnTicket',JSON.stringify(me));$('#reg').hidden=true;toast('¡Lugar apartado!');await load();$('#tk').scrollIntoView({behavior:'smooth'})}
+  else{me={slot:d.slot,epic:d.epic,ref:d.ref||''};localStorage.setItem('fnTicket',JSON.stringify(me));$('#reg').hidden=true;toast('¡Lugar apartado!');await load();$('#tk').scrollIntoView({behavior:'smooth'})}
  }catch(e){er.textContent='Sin conexión. Intenta otra vez.'}
  b.disabled=false;b.textContent='Generar mi ticket'};
 load();setInterval(()=>{if(!document.hidden)load()},15000);

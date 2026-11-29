@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090C10">
+<title>Torneos Fortnite MX · Aparta tu lugar</title>
+<meta name="description" content="Torneos de Fortnite en México con premios reales. Aparta tu lugar en minutos.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head><body><div class="w">
+<div class="top"><div class="logo">TORNEOS<b>·MX</b></div><div class="soc" id="soc"></div></div>
+
+<section id="hero"><div class="sk" style="width:40%"></div><div class="sk" style="height:42px"></div><div class="sk" style="height:70px"></div></section>
+
+<div class="card" id="prog"></div>
+
+<div class="card" id="reg" hidden>
+  <h2>Aparta tu lugar</h2>
+  <label for="ep">Tu Epic ID (tal cual aparece en Fortnite)</label>
+  <input id="ep" maxlength="16" autocomplete="off" placeholder="Ej. Shadow_MX">
+  <label for="wa">Tu WhatsApp (10 dígitos)</label>
+  <input id="wa" inputmode="numeric" maxlength="10" placeholder="4431234567">
+  <p class="mu sm">Tu número solo lo ve el organizador. Lo usamos para mandarte el código de la sala. Nunca aparece en la tabla.</p>
+  <div class="err" id="er" role="alert"></div>
+  <button id="sub">Generar mi ticket</button>
+</div>
+
+<div id="tk"></div>
+
+<div class="card">
+  <h2>Así de fácil</h2>
+  <div class="steps">
+    <div class="st"><b>1</b><div><strong>Aparta tu lugar</strong><br><span class="mu">Escribe tu Epic ID y tu WhatsApp. Te toca un número de slot.</span></div></div>
+    <div class="st"><b>2</b><div><strong>Haz tu pago</strong><br><span class="mu">Deposita con los datos de tu ticket y manda el comprobante por WhatsApp.</span></div></div>
+    <div class="st"><b>3</b><div><strong>Salta al juego</strong><br><span class="mu">Cuando confirmemos tu pago, te mandamos el código de la sala privada.</span></div></div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Quiénes van</h2>
+  <input id="sq" placeholder="Busca tu Epic ID" autocomplete="off" style="margin-top:0">
+  <div class="sc"><table><thead><tr><th>#</th><th>Epic ID</th><th>Estatus</th></tr></thead><tbody id="tb"></tbody></table></div>
+</div>
+
+<div class="card"><h2>Reglas</h2><ul class="rules" id="rules"></ul></div>
+
+<footer>Torneos Fortnite MX · No afiliado a Epic Games. Fortnite es marca de Epic Games, Inc.</footer>
+</div>
+<a class="wa" id="wafl" target="_blank" rel="noopener" hidden>¿Dudas? WhatsApp</a>
+
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),p2=n=>String(n).padStart(2,'0');
+let P=null,me=null,tick;
+try{me=JSON.parse(localStorage.getItem('fnTicket'))}catch(e){}
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2500)}
+async function load(){try{const r=await fetch('/api/public',{cache:'no-store'});P=await r.json();paint()}catch(e){if(!P)$('#hero').innerHTML='<div class="card">No pudimos cargar el torneo. Revisa tu conexión e intenta de nuevo.</div>'}}
+const isOpen=()=>P.settings.open&&P.players.length<P.settings.limit;
+function paint(){
+ const s=P.settings,L=Math.max(1,s.limit),pd=P.players.filter(p=>p.paid).length,left=Math.max(0,L-P.players.length),open=isOpen();
+ const soc=[];if(s.ig)soc.push(`<a class="pill" target="_blank" rel="noopener" href="${esc(s.ig)}">Instagram</a>`);if(s.tt)soc.push(`<a class="pill" target="_blank" rel="noopener" href="${esc(s.tt)}">TikTok</a>`);$('#soc').innerHTML=soc.join('');
+ $('#hero').innerHTML=`<span class="badge ${open?'on':'off'}"><i></i>${open?'INSCRIPCIONES ABIERTAS':'CUPOS LLENOS'}</span><h1>${esc(s.name)}</h1>
+ <p class="lead">${open?'Cupos limitados. Entras, juegas y si ganas, el premio es tuyo.':'Este torneo ya se llenó. Síguenos para el próximo.'}</p>
+ <div class="cd" id="cd"></div>
+ <div class="g2"><div class="val"><small>Premio 1er lugar</small><p>${esc(s.prize)}</p></div><div class="val big"><small>Entrada</small><p>$${esc(s.price)} MXN</p></div></div>`;
+ $('#prog').innerHTML=`<h2>En el autobús</h2><strong>${pd} / ${L}</strong> lugares confirmados · ${left>0?`quedan <strong>${left}</strong>`:'sin lugares'}
+ <div class="bar"><i style="width:${Math.min(100,pd/L*100)}%"></i></div><button id="go" ${open?'':'disabled'}>${open?'APARTAR MI LUGAR AHORA':'CUPOS LLENOS'}</button>`;
+ $('#go').onclick=()=>{$('#reg').hidden=false;$('#reg').scrollIntoView({behavior:'smooth'});setTimeout(()=>$('#ep').focus(),400)};
+ $('#rules').innerHTML=s.rules.split('\n').filter(Boolean).map(r=>`<li>${esc(r.replace(/^[•\-\s]+/,''))}</li>`).join('');
+ list();ticket();clock();
+ const w=$('#wafl');if(s.wa){w.hidden=false;w.href='https://wa.me/'+s.wa+'?text='+encodeURIComponent('Hola, tengo una duda sobre el torneo.')}
+}
+function list(){const q=$('#sq').value.trim().toLowerCase();$('#tb').innerHTML=P.players.filter(p=>p.epic.toLowerCase().includes(q)).sort((a,b)=>a.slot-b.slot).map(p=>`<tr><td>#${p2(p.slot)}</td><td>${esc(p.epic)}</td><td><span class="tag ${p.paid?'t-ok':'t-w'}">${p.paid?'LISTO PARA SALTAR':'ESPERANDO PAGO'}</span></td></tr>`).join('')||'<tr><td colspan="3" class="mu">Nadie por aquí todavía</td></tr>'}
+function clock(){clearInterval(tick);const f=()=>{const e=$('#cd');if(!e)return;const d=Math.max(0,new Date(P.settings.date)-Date.now())/1e3|0;e.innerHTML=[['Días',d/86400|0],['Horas',d%86400/3600|0],['Min',d%3600/60|0],['Seg',d%60]].map(x=>`<div><b>${p2(x[1])}</b><span>${x[0]}</span></div>`).join('')};f();tick=setInterval(f,1000)}
+function ticket(){
+ if(!me){$('#tk').innerHTML='';return}
+ const s=P.settings,pl=P.players.find(p=>p.slot===me.slot&&p.epic===me.epic);
+ if(!pl){localStorage.removeItem('fnTicket');me=null;$('#tk').innerHTML='';return}
+ const msg=encodeURIComponent(`Hola, soy ${pl.epic}, aparté el lugar #${p2(pl.slot)} para el torneo. Te mando mi comprobante de pago.`);
+ $('#tk').innerHTML=`<div class="card"><div class="tk"><small class="mu">TU PASE DE BATALLA</small><div class="n">#${p2(pl.slot)}</div><strong>${esc(pl.epic)}</strong><br>
+ <span class="stamp ${pl.paid?'paid':'pend'}">${pl.paid?'PAGADO · LISTO PARA SALTAR':'PENDIENTE DE PAGO'}</span>
+ ${pl.paid?'<p>¡Listo! Te mandamos el código de la sala por WhatsApp antes de empezar.</p>':`<p>Paga <strong>$${esc(s.price)} MXN</strong> y manda tu comprobante:</p>
+ ${s.mp?`<a class="btn mp" target="_blank" rel="noopener" href="${esc(s.mp)}">Pagar con Mercado Pago</a><p class="mu sm" style="margin-top:8px">o deposita con estos datos:</p>`:''}
+ <pre>${esc(s.bank)}</pre><div class="row"><button class="s gh" id="cp">Copiar datos</button></div><br>
+ <a class="btn gn" target="_blank" rel="noopener" href="https://wa.me/${esc(s.wa)}?text=${msg}">Mandar comprobante por WhatsApp</a>
+ <p class="mu sm" style="margin-top:10px">Si no mandas tu comprobante a tiempo, tu lugar se libera.</p>`}</div></div>`;
+ const c=$('#cp');if(c)c.onclick=async()=>{try{await navigator.clipboard.writeText(s.bank);toast('Datos copiados')}catch(e){toast('Mantén presionado para copiar')}}}
+$('#sq').oninput=()=>P&&list();
+$('#sub').onclick=async()=>{const er=$('#er'),b=$('#sub');er.textContent='';const epic=$('#ep').value.trim(),wa=$('#wa').value.trim();
+ if(epic.length<3)return er.textContent='Escribe tu Epic ID (mínimo 3 caracteres).';
+ if(!/^\d{10}$/.test(wa))return er.textContent='Tu WhatsApp debe tener 10 dígitos.';
+ b.disabled=true;b.textContent='Apartando…';
+ try{const r=await fetch('/api/register',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({epic,wa})}),d=await r.json();
+  if(!r.ok){er.textContent=d.error||'No se pudo registrar.'}
+  else{me={slot:d.slot,epic:d.epic};localStorage.setItem('fnTicket',JSON.stringify(me));$('#reg').hidden=true;toast('¡Lugar apartado!');await load();$('#tk').scrollIntoView({behavior:'smooth'})}
+ }catch(e){er.textContent='Sin conexión. Intenta otra vez.'}
+ b.disabled=false;b.textContent='Generar mi ticket'};
+load();setInterval(()=>{if(!document.hidden)load()},15000);
+</script></body></html>

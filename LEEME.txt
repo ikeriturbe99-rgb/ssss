@@ -1,0 +1,15 @@
+TORNEOS FORTNITE MX - pasos para publicar en Netlify
+
+1. Crea un repositorio PRIVADO en GitHub y sube TODOS estos archivos (index.html, admin.html, style.css,
+   package.json, netlify.toml y la carpeta netlify/).
+2. En Netlify: Add new site > Import an existing project > elige ese repositorio. Deja todo por defecto y Deploy.
+3. En Netlify: Site configuration > Environment variables, crea estas 3:
+     ADMIN_USER      (tu usuario)
+     ADMIN_PASS      (tu contraseña larga)
+     SESSION_SECRET  (una cadena larga al azar)
+   Luego: Deploys > Trigger deploy > Deploy site.
+4. Tu pagina publica es la raiz del sitio. El panel esta en /admin
+5. Antes de abrir inscripciones: entra al panel, pon tus datos de cobro y links, y pulsa "Reiniciar torneo"
+   para borrar los 5 jugadores de ejemplo.
+
+NUNCA pongas el usuario ni la contraseña dentro de los archivos.

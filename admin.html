@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Panel · Torneos Fortnite MX</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head><body><div class="w" id="app"></div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),p2=n=>String(n).padStart(2,'0');
+let T=sessionStorage.getItem('fnTok'),S=null,arm=null;
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+async function api(path,body){const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'content-type':'application/json',authorization:'Bearer '+T},body:body?JSON.stringify(body):undefined});
+ const d=await r.json().catch(()=>({}));if(r.status===401&&path!=='login'){logout();throw new Error('Sesión vencida')}if(!r.ok)throw new Error(d.error||'Error');return d}
+function logout(){T=null;sessionStorage.removeItem('fnTok');login()}
+function login(){$('#app').innerHTML=`<div class="top"><div class="logo">PANEL<b>·MX</b></div></div><div class="card"><h2>Acceso privado</h2>
+ <label>Usuario</label><input id="u" autocomplete="username" autocapitalize="off"><label>Contraseña</label><input id="p" type="password" autocomplete="current-password">
+ <div class="err" id="er" role="alert"></div><button id="lg">Entrar</button></div>`;
+ const go=async()=>{try{const d=await api('login',{user:$('#u').value,pass:$('#p').value});T=d.token;sessionStorage.setItem('fnTok',T);await load()}catch(e){$('#er').textContent=e.message}};
+ $('#lg').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()}}
+async function load(){try{S=await api('admin-state');panel()}catch(e){if(T)toast(e.message)}}
+async function act(body){try{S=await api('admin',body);panel()}catch(e){toast(e.message)}}
+function panel(){
+ const s=S.settings,pd=S.players.filter(p=>p.paid).length,L=s.limit;
+ $('#app').innerHTML=`<div class="top"><div class="logo">PANEL<b>·MX</b></div><div class="soc"><a class="pill" href="/">Ver página</a><a class="pill" href="#" id="out">Salir</a></div></div>
+ <div class="card"><h2>Resumen</h2><div class="g2"><div class="val big"><small>Recaudado</small><p>$${pd*s.price} MXN</p></div><div class="val big"><small>Lugares ocupados</small><p>${S.players.length} / ${L}</p></div></div></div>
+ <div class="card"><h2>Control del torneo</h2>
+ <label>Nombre</label><input id="f_name" value="${esc(s.name)}"><label>Fecha y hora de inicio</label><input id="f_date" type="datetime-local" value="${esc(s.date)}">
+ <label>Premio del 1er lugar</label><input id="f_prize" value="${esc(s.prize)}">
+ <div class="g2"><div><label>Costo del boleto (MXN)</label><input id="f_price" type="number" min="0" value="${esc(s.price)}"></div><div><label>Límite de jugadores</label><input id="f_limit" type="number" min="1" value="${esc(s.limit)}"></div></div>
+ <label>Reglas (una por renglón)</label><textarea id="f_rules" rows="5">${esc(s.rules)}</textarea>
+ <label>Datos de cobro (Mercado Pago, CLABE, titular)</label><textarea id="f_bank" rows="3">${esc(s.bank)}</textarea>
+ <label>Link de pago de Mercado Pago (opcional, empieza con https://)</label><input id="f_mp" value="${esc(s.mp)}" placeholder="https://mpago.la/...">
+ <label>Mi WhatsApp (con 52, solo números)</label><input id="f_wa" inputmode="numeric" value="${esc(s.wa)}">
+ <label>Instagram (link completo)</label><input id="f_ig" value="${esc(s.ig)}" placeholder="https://instagram.com/tu_cuenta">
+ <label>TikTok (link completo)</label><input id="f_tt" value="${esc(s.tt)}" placeholder="https://tiktok.com/@tu_cuenta">
+ <div class="row"><button id="sv" class="s" style="flex:1;padding:13px">Guardar cambios</button><button id="tg" class="s ${s.open?'rd':'gn'}" style="flex:1;padding:13px">${s.open?'Cerrar inscripciones':'Abrir inscripciones'}</button></div></div>
+ <div class="card"><h2>Jugadores</h2><div class="sc"><table><thead><tr><th>#</th><th>Epic ID</th><th>WhatsApp</th><th>Estatus</th><th></th></tr></thead><tbody>
+ ${S.players.slice().sort((a,b)=>a.slot-b.slot).map(p=>`<tr><td>#${p2(p.slot)}</td><td>${esc(p.epic)}</td><td><a style="color:var(--cy)" target="_blank" rel="noopener" href="https://wa.me/52${esc(p.wa)}">${esc(p.wa)}</a></td>
+ <td><span class="tag ${p.paid?'t-ok':'t-w'}">${p.paid?'PAGADO':'PENDIENTE'}</span></td>
+ <td><button class="s ${p.paid?'gh':'gn'}" data-pay="${esc(p.id)}">${p.paid?'Pendiente':'Marcar pagado'}</button> <button class="s rd" data-del="${esc(p.id)}">${arm==='d'+p.id?'¿Seguro?':'Liberar'}</button></td></tr>`).join('')||'<tr><td colspan="5" class="mu">Sin jugadores</td></tr>'}</tbody></table></div><br>
+ <button class="rd" id="rs">${arm==='reset'?'Confirmar: borrar TODA la lista':'Reiniciar torneo'}</button></div>`;
+ $('#out').onclick=e=>{e.preventDefault();logout()};
+ const g=i=>$('#f_'+i).value;
+ $('#sv').onclick=()=>act({action:'settings',settings:{name:g('name'),date:g('date'),prize:g('prize'),price:g('price'),limit:g('limit'),rules:g('rules'),bank:g('bank'),mp:g('mp'),wa:g('wa'),ig:g('ig'),tt:g('tt')}}).then(()=>toast('Guardado'));
+ $('#tg').onclick=()=>act({action:'toggle'});
+ document.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{const p=S.players.find(x=>x.id===b.dataset.pay);act({action:'pay',id:p.id,paid:!p.paid})});
+ document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{const k='d'+b.dataset.del;if(arm===k){arm=null;act({action:'del',id:b.dataset.del})}else{arm=k;panel();setTimeout(()=>{if(arm===k){arm=null;panel()}},4000)}});
+ $('#rs').onclick=()=>{if(arm==='reset'){arm=null;act({action:'reset'})}else{arm='reset';panel();setTimeout(()=>{if(arm==='reset'){arm=null;panel()}},5000)}};
+}
+T?load():login();
+</script></body></html>

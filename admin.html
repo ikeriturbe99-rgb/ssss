@@ -3,140 +3,178 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>Panel · Torneos Fortnite MX</title>
+<title>Panel · ELITE BATTLE</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;600;800&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
-</head><body><div class="w" id="app"></div>
+</head><body><div class="w adm" id="app"></div>
+<datalist id="dlPlayers"></datalist><datalist id="dlModes"><option>Battle Royale Solitario</option><option>Dúos</option><option>2v2</option><option>Boxfights</option><option>Guerra de Clanes</option></datalist>
 <script>
-const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),p2=n=>String(n).padStart(2,'0');
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),p2=n=>String(n).padStart(2,'0');
 const R=x=>Math.round(x*100)/100,mx=x=>'$'+R(x).toLocaleString('es-MX',{maximumFractionDigits:2}),p1=x=>Math.round(x*10)/10;
-let T=sessionStorage.getItem('fnTok'),S=null,arm=null,OPTS=[];
-function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
+const RN=['Academy','Creator Pro','Partner Élite'],RANKS=['Unreal','Champion','Elite','Diamond','Platinum','Gold','Silver','Bronze'],SPECS=['Boxfights','Rotaciones','Aim','Construcción','General'];
+let T=sessionStorage.getItem('ebTok'),S=null,tab=+sessionStorage.getItem('ebTab')||1,arm=null,SP=[],TRIB={epic:''};
+function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 async function api(path,body){const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'content-type':'application/json',authorization:'Bearer '+T},body:body?JSON.stringify(body):undefined});
  const d=await r.json().catch(()=>({}));if(r.status===401&&path!=='login'){logout();throw new Error('Sesión vencida')}if(!r.ok)throw new Error(d.error||'Error');return d}
-function logout(){T=null;sessionStorage.removeItem('fnTok');login()}
-function login(){$('#app').innerHTML=`<div class="top"><div class="logo">PANEL<b>·MX</b></div></div><div class="card"><h2>Acceso privado</h2>
- <label>Usuario</label><input id="u" autocomplete="username" autocapitalize="off"><label>Contraseña</label><input id="p" type="password" autocomplete="current-password">
- <div class="err" id="er" role="alert"></div><button id="lg">Entrar</button></div>`;
- const go=async()=>{try{const d=await api('login',{user:$('#u').value,pass:$('#p').value});T=d.token;sessionStorage.setItem('fnTok',T);await load()}catch(e){$('#er').textContent=e.message}};
+function logout(){T=null;sessionStorage.removeItem('ebTok');login()}
+function login(){$('#app').innerHTML=`<div class="card" style="max-width:420px;margin:40px auto"><h2>🔒 Acceso privado</h2><label>Usuario</label><input id="u" autocomplete="username" autocapitalize="off"><label>Contraseña</label><input id="p" type="password" autocomplete="current-password"><div class="err" id="er" role="alert"></div><button class="big" id="lg">Entrar</button></div>`;
+ const go=async()=>{try{const d=await api('login',{user:$('#u').value,pass:$('#p').value});T=d.token;sessionStorage.setItem('ebTok',T);await load()}catch(e){$('#er').textContent=e.message}};
  $('#lg').onclick=go;$('#p').onkeydown=e=>{if(e.key==='Enter')go()}}
 async function load(){try{S=await api('admin-state');panel()}catch(e){if(T)toast(e.message)}}
-async function act(body,msg){try{S=await api('admin',body);panel();if(msg)toast(msg)}catch(e){toast(e.message)}}
-
-/* ---------- cuentas ---------- */
-const per=(s,price)=>s.commMode==='fixed'?+s.commFixed||0:price*(+s.commPct||0)/100;
-const conf=c=>S.players.filter(p=>p.paid&&p.ref===c.code).length;
-const owed=c=>R(conf(c)*per(S.settings,S.settings.price));
-function readSim(){return{price:+$('#m_price').value||0,prize:+$('#m_prize').value||0,mode:$('#m_mode').value,comm:+$('#m_comm').value||0,n:Math.max(1,Math.floor(+$('#m_n').value||1))}}
-function calc(v){const pa=v.price*v.prize/100,ca=v.mode==='fixed'?v.comm:v.price*v.comm/100,org=v.price-pa-ca;return{pa,ca,org,pC:v.price?ca/v.price*100:0,pF:v.price?org/v.price*100:0}}
-function simPaint(){
- const v=readSim(),c=calc(v);$('#m_lbl').textContent=v.mode==='fixed'?'Comisión por referido ($ MXN)':'Comisión por creador (% del boleto)';
- const bad=c.org<0,w=x=>Math.max(0,Math.min(100,x));
- $('#sim').innerHTML=`<div class="mix"><i class="a" style="width:${w(v.prize)}%"></i><i class="b" style="width:${w(c.pC)}%"></i><i class="c" style="width:${bad?0:w(c.pF)}%"></i></div>
- <div class="lg"><span><b style="background:var(--pu)"></b>Premios ${p1(v.prize)}%</span><span><b style="background:var(--cy)"></b>Creadores ${p1(c.pC)}%</span><span><b style="background:var(--gr)"></b>Para ti ${p1(c.pF)}%</span></div>
- ${bad?'<p class="bad">⚠ El reparto pasa de 100%: no te quedaría nada (te faltan '+mx(-c.org)+' por boleto).</p>':`<p class="good">Te queda libre el ${p1(c.pF)}% (${mx(c.org)} por boleto) cuando el jugador viene con código.</p>`}
- <div class="kv"><span>Por boleto: premio / creador / tú</span><b>${mx(c.pa)} / ${mx(c.ca)} / ${mx(c.org)}</b></div>
- <div class="kv"><span>Con ${v.n} jugadores, todos con código</span><b>Tú: ${mx(v.n*c.org)}</b></div>
- <div class="kv"><span>Con ${v.n} jugadores, ninguno con código</span><b>Tú: ${mx(v.n*(v.price-c.pa))}</b></div>
- <div class="kv"><span>Premio total con ${v.n} jugadores</span><b>${mx(v.n*c.pa)}</b></div>`}
-
-/* ---------- optimizador ---------- */
-function parse(t){let x=t.toLowerCase().replace(/,/g,'');let n=null;const m=x.match(/(\d+)\s*jugadores?/);if(m){n=+m[1];x=x.replace(m[0],' ')}
- const a=x.match(/(\d+(?:\.\d+)?)/);return{n,amt:a?+a[1]:null,intent:/ganar|ganancia|libre|quedar|sacar/.test(x)?'profit':/premio/.test(x)?'prize':null}}
-const ceil5=x=>Math.ceil(x/5)*5;
-function optimize(){
- const q=$('#m_goal').value.trim(),o=parse(q),v=readSim(),N=o.n||v.n,out=[];
- if(!o.intent||!o.amt)return $('#opt').innerHTML='<p class="mu">Escríbelo así: <em>“Quiero ganar mínimo $1,500 MXN libres con 30 jugadores”</em> o <em>“¿Cuánto debo cobrar si quiero dar $2,000 de premio?”</em></p>';
- const fx=v.mode==='fixed',cm=(price)=>fx?v.comm:price*v.comm/100,free=(price,prize,comm)=>N*(price-price*prize/100-(fx?comm:price*comm/100));
- if(o.intent==='profit'){const G=o.amt;
-  const d=fx?1-v.prize/100:1-(v.prize+v.comm)/100;
-  if(d>0){const raw=fx?(G/N+v.comm)/d:G/(N*d),pr=ceil5(raw);out.push({t:`Subir el precio a ${mx(pr)}`,d:`Manteniendo ${p1(v.prize)}% premios y la comisión actual, con ${N} jugadores (todos con código) te quedan libres ${mx(free(pr,v.prize,v.comm))}.`,a:{price:pr}})}
-  const pa=v.price-cm(v.price)-G/N;
-  if(pa>=0){const pp=Math.floor(pa/v.price*1000)/10;out.push({t:`Bajar premios a ${pp}%`,d:`Con boleto de ${mx(v.price)} y la comisión actual, el premio por jugador sería ${mx(v.price*pp/100)} y te quedan libres ${mx(free(v.price,pp,v.comm))} con ${N} jugadores.`,a:{prizePct:pp}})}
-  const cmax=v.price-v.price*v.prize/100-G/N;
-  if(cmax>=0){const cv=fx?Math.floor(cmax*100)/100:Math.floor(cmax/v.price*1000)/10;out.push({t:`Bajar la comisión a ${fx?mx(cv)+' por referido':cv+'%'}`,d:`Con boleto de ${mx(v.price)} y ${p1(v.prize)}% premios, te quedan libres ${mx(free(v.price,v.prize,cv))} con ${N} jugadores.`,a:fx?{commFixed:cv}:{commPct:cv}})}
-  if(!out.length)out.push({t:'Con esos porcentajes no alcanza',d:'Baja el % de premios o la comisión primero, o pide una meta más baja.'})}
- else{const P=o.amt;
-  if(v.prize>0){const pr=ceil5(P/(N*v.prize/100));out.push({t:`Cobrar ${mx(pr)} por boleto`,d:`Con ${p1(v.prize)}% para premios y ${N} jugadores se juntan ${mx(N*pr*v.prize/100)} de premio. Te quedan libres ${mx(free(pr,v.prize,v.comm))} si todos usan código.`,a:{price:pr}})}
-  if(v.price>0){const pp=Math.ceil(P/(N*v.price)*1000)/10,f=free(v.price,pp,v.comm);out.push({t:`Subir premios a ${pp}% (boleto ${mx(v.price)})`,d:`Se juntan ${mx(N*v.price*pp/100)} de premio con ${N} jugadores. A ti te quedan ${mx(f)}${f<0?' (⚠ en negativo)':''}.`,a:{prizePct:pp}})}}
- OPTS=out;$('#opt').innerHTML=out.map((x,i)=>`<div class="opt"><p><strong>${x.t}</strong></p><p class="mu sm">${x.d}</p>${x.a?`<button class="s gn" data-ap="${i}">Aplicar estos valores al torneo</button>`:''}</div>`).join('');
- document.querySelectorAll('[data-ap]').forEach(b=>b.onclick=()=>act({action:'settings',settings:OPTS[+b.dataset.ap].a},'Valores aplicados al torneo'))}
-
+async function act(body,msg){try{S=await api('admin',body);panel();if(msg)toast('✅ '+msg)}catch(e){toast('⚠ '+e.message)}}
+/* ---------- helpers de formulario ---------- */
+const fld=(k,l,v,o={})=>`<label for="f_${k}">${l}</label>${o.ta?`<textarea id="f_${k}" rows="${o.ta}">${esc(v)}</textarea>`:`<input id="f_${k}" type="${o.t||'text'}" ${o.ph?`placeholder="${esc(o.ph)}"`:''} value="${esc(v)}" ${o.dl?`list="${o.dl}"`:''} ${o.step?`step="${o.step}"`:''}>`}${o.h?`<div class="help">${o.h}</div>`:''}`;
+const chk=(k,l,v)=>`<label class="chk"><input type="checkbox" id="f_${k}" ${v?'checked':''}><span>${l}</span></label>`;
+const gv=k=>{const e=$('#f_'+k);return e.type==='checkbox'?e.checked:e.value};
+const keys=ks=>Object.fromEntries(ks.map(k=>[k,gv(k)]));
+const saveK=(ks,msg)=>act({action:'settings',settings:keys(ks)},msg);
+const two=(k,fn)=>{if(arm===k){arm=null;fn()}else{arm=k;panel();setTimeout(()=>{if(arm===k){arm=null;panel()}},4000)}};
+const lbl=(k,t,t2)=>arm===k?t2:t;
+const wl=(n,m)=>`https://wa.me/52${n}?text=${encodeURIComponent(m)}`;
+const hostC=()=>S.creators.find(c=>c.id===S.settings.host&&c.status==='approved'&&c.host);
 /* ---------- panel ---------- */
-function panel(){
- const s=S.settings,paidN=S.players.filter(p=>p.paid).length,gross=paidN*s.price,prizes=gross*s.prizePct/100;
- const ap=S.creators.filter(c=>c.status==='approved'),pe=S.creators.filter(c=>c.status==='pending');
- const comm=ap.reduce((a,c)=>a+owed(c),0),paidOut=ap.reduce((a,c)=>a+(+c.paidOut||0),0),net=gross-prizes-comm;
- const fx=s.commMode==='fixed',cv=fx?s.commFixed:s.commPct;
- $('#app').innerHTML=`<div class="top"><div class="logo">PANEL<b>·MX</b></div><div class="soc"><a class="pill" href="/">Ver página</a><a class="pill" href="#" id="out">Salir</a></div></div>
- <div class="card"><h2>Resumen</h2><div class="g2"><div class="val big"><small>Recaudado (confirmados)</small><p>${mx(gross)}</p></div><div class="val big"><small>Lugares ocupados</small><p>${S.players.length} / ${s.limit}</p></div></div></div>
-
- <div class="card"><h2>Control del torneo</h2>
- <label>Nombre</label><input id="f_name" value="${esc(s.name)}"><label>Fecha y hora de inicio</label><input id="f_date" type="datetime-local" value="${esc(s.date)}">
- <label>Premio del 1er lugar (texto que ve el público)</label><input id="f_prize" value="${esc(s.prize)}">
- <div class="g2"><div><label>Costo del boleto (MXN)</label><input id="f_price" type="number" min="0" value="${esc(s.price)}"></div><div><label>Límite de jugadores</label><input id="f_limit" type="number" min="1" value="${esc(s.limit)}"></div></div>
- <label>Reglas (una por renglón)</label><textarea id="f_rules" rows="5">${esc(s.rules)}</textarea>
- <label>Datos de cobro (Mercado Pago, CLABE, titular)</label><textarea id="f_bank" rows="3">${esc(s.bank)}</textarea>
- <label>Link de pago de Mercado Pago (opcional, empieza con https://)</label><input id="f_mp" value="${esc(s.mp)}" placeholder="https://mpago.la/...">
- <label>Mi WhatsApp (con 52, solo números)</label><input id="f_wa" inputmode="numeric" value="${esc(s.wa)}">
- <label>Instagram (link completo)</label><input id="f_ig" value="${esc(s.ig)}" placeholder="https://instagram.com/tu_cuenta">
- <label>TikTok (link completo)</label><input id="f_tt" value="${esc(s.tt)}" placeholder="https://tiktok.com/@tu_cuenta">
- <div class="row"><button id="sv" class="s" style="flex:1;padding:13px">Guardar cambios</button><button id="tg" class="s ${s.open?'rd':'gn'}" style="flex:1;padding:13px">${s.open?'Cerrar inscripciones':'Abrir inscripciones'}</button></div></div>
-
- <div class="card"><h2>Club de Creadores y Asistente Matemático</h2>
- <p class="mu sm">Todo editable. Lo que queda libre para ti es lo que sobra después de premios y comisión.</p>
- <div class="g3"><div><label>Precio ($ MXN)</label><input id="m_price" type="number" min="0" value="${esc(s.price)}"></div><div><label>% Premios</label><input id="m_prize" type="number" min="0" max="100" step="0.1" value="${esc(s.prizePct)}"></div><div><label>Jugadores esperados</label><input id="m_n" type="number" min="1" value="${esc(s.limit)}"></div></div>
- <div class="g2"><div><label>Tipo de comisión</label><select id="m_mode"><option value="pct" ${fx?'':'selected'}>Porcentaje del boleto</option><option value="fixed" ${fx?'selected':''}>Monto fijo por referido</option></select></div><div><label id="m_lbl">Comisión</label><input id="m_comm" type="number" min="0" step="0.1" value="${esc(cv)}"></div></div>
- <div id="sim"></div>
- <button id="msave" style="margin:8px 0 4px">Guardar este reparto en el torneo</button>
-
- <h2 style="margin-top:22px">Calcular reparto ideal</h2>
- <input id="m_goal" placeholder="Ej. Quiero ganar mínimo $1,500 MXN libres con 30 jugadores" style="margin-bottom:8px">
- <button id="mopt" class="s">Calcular reparto ideal</button><div id="opt"></div>
-
- <h2 style="margin-top:22px">Balance en vivo</h2>
- <div class="kv"><span>Jugadores confirmados</span><b>${paidN} de ${S.players.length}</b></div>
- <div class="kv"><span>Dinero recaudado</span><b>${mx(gross)}</b></div>
- <div class="kv"><span>Va a premios (${p1(s.prizePct)}%)</span><b>${mx(prizes)}</b></div>
- <div class="kv"><span>Comisiones de creadores</span><b>${mx(comm)}</b></div>
- <div class="kv"><span>Ya pagado a creadores</span><b>${mx(paidOut)}</b></div>
- <div class="kv"><span>Por pagar a creadores</span><b>${mx(Math.max(0,comm-paidOut))}</b></div>
- <div class="kv"><span><strong>Tu ganancia neta real</strong></span><b class="${net<0?'bad':'good'}">${mx(net)}</b></div></div>
-
- <div class="card"><h2>Solicitudes del Club (${pe.length})</h2>
- ${pe.map(c=>`<div class="pcard"><strong>${esc(c.name)}</strong> <span class="plat">${esc(c.platform)}</span><p class="mu sm" style="margin:6px 0"><a style="color:var(--cy)" target="_blank" rel="noopener" href="${esc(c.url)}">${esc(c.url)}</a><br>Seguidores: ${esc(c.followers)} · <a style="color:var(--cy)" target="_blank" rel="noopener" href="https://wa.me/52${esc(c.wa)}">${esc(c.wa)}</a></p>
+const TABN=['🏆 Torneo, Jugadores y Bounty','📊 Marcador y Guerra','🌟 Creadores y Hosts','🎮 Coaches y 🔥 Tribunal','🧮 Calculadora y Finanzas','✏️ Editar Textos, Logo y Redes'];
+function panel(){const c=S.calc,s=S.settings;
+ $('#dlPlayers').innerHTML=S.players.map(p=>`<option value="${esc(p.epic)}">`).join('');
+ $('#app').innerHTML=`<div class="row" style="justify-content:space-between;align-items:center;margin:8px 0"><span class="metal" style="font-size:20px">${esc(s.brand)} · PANEL</span><div class="row"><a class="pill" href="/">Ver página</a><a class="pill" href="#" data-x="out">Salir</a></div></div>
+ <div class="sum"><div class="val big"><small>💰 Dinero confirmado</small><p>${mx(c.gross)}</p></div><div class="val big"><small>⏳ Pagos por revisar</small><p>${c.pendingPay}</p></div><div class="val big"><small>📩 Solicitudes nuevas</small><p>${c.newReq}</p></div><div class="val big"><small>💵 Mi ganancia libre hoy</small><p class="${c.net<0?'bad':''}">${mx(c.net)}</p></div></div>
+ <div class="tabs" style="margin-top:14px">${TABN.map((n,i)=>`<button data-x="tab" data-v="${i+1}" class="${tab===i+1?'on':''}">${n}</button>`).join('')}</div>
+ <div id="tc">${[t1,t2,t3,t4,t5,t6][tab-1]()}</div>`;
+ if(tab===5)simPaint();}
+/* ===== TAB 1 ===== */
+function t1(){const s=S.settings,hosts=S.creators.filter(c=>c.status==='approved'&&c.host),open=s.open;
+ const ps=S.players.slice().sort((a,b)=>a.slot-b.slot);
+ return `<div class="card"><h2>1. Datos del torneo</h2>${fld('name','Nombre del torneo',s.name)}${fld('mode','Modo de juego',s.mode,{dl:'dlModes',h:'Escribe o elige: Battle Royale, Dúos, 2v2, Boxfights, Guerra de Clanes…'})}${fld('date','Fecha y hora de inicio',s.date,{t:'datetime-local'})}
+  <div class="grid g2"><div>${fld('price','Costo base ($ MXN)',s.price,{t:'number'})}</div><div>${fld('limit','Límite de jugadores',s.limit,{t:'number'})}</div></div>
+  ${fld('prize','Premio del 1.er lugar (texto que ve el público)',s.prize)}${fld('prizeExtra','Otros premios (uno por renglón)',s.prizeExtra,{ta:3,h:'Ejemplo: 2.º lugar: $200 MXN'})}
+  ${fld('wa','Tu WhatsApp (con 52 al inicio, solo números)',s.wa,{h:'Ejemplo: 524438391281'})}${fld('bank','Tu CLABE / Mercado Pago / titular',s.bank,{ta:3})}${fld('mp','Link de pago de Mercado Pago (opcional)',s.mp,{ph:'https://mpago.la/…'})}
+  ${fld('rules','Reglas (una por renglón)',s.rules,{ta:5})}
+  <label for="f_host">Host Oficial que abre la sala en este torneo</label><select id="f_host"><option value="">(Sin host)</option>${hosts.map(h=>`<option value="${esc(h.id)}" ${s.host===h.id?'selected':''}>👑 ${esc(h.name)}</option>`).join('')}</select><div class="help">Solo aparecen creadores marcados como Host en la pestaña 3. Su bono se suma a su pago.</div>
+  <div class="row"><button class="gn big" style="flex:2" data-x="save-t">💾 Guardar torneo</button><button class="${open?'rd':'gn'} big" style="flex:1" data-x="toggle">${open?'Cerrar inscripciones':'Abrir inscripciones'}</button></div></div>
+ <div class="card"><h2>2. Banner 🔴 EN VIVO (opcional)</h2>${chk('liveOn','Mostrar el banner arriba de la web',s.liveOn)}${fld('liveName','Nombre que aparece',s.liveName,{ph:'Mi canal o el del creador'})}${fld('liveUrl','Link del directo',s.liveUrl,{ph:'https://…',h:'Pon tu propio stream o el del creador con quien hiciste trato.'})}<button class="gn" data-x="save-live">💾 Guardar banner</button></div>
+ <div class="card"><h2>3. 🎯 El Más Buscado (Bounty)</h2>${chk('bountyOn','Activar recompensa',s.bountyOn)}${fld('bountyEpic','Epic ID del jugador objetivo',s.bountyEpic,{dl:'dlPlayers'})}${fld('bountyReward','Premio por eliminarlo',s.bountyReward,{ph:'$50 MXN o Pase Gratis'})}<button class="gn" data-x="save-bounty">💾 Guardar bounty</button></div>
+ <div class="card"><h2>4. Anuncio listo para pegar</h2><div class="help">Copia un texto con emojis para WhatsApp, TikTok o Discord.</div><button class="big" data-x="anuncio">📢 Copiar Anuncio de Torneo</button></div>
+ <div class="card"><h2>5. Jugadores inscritos (${ps.length})</h2><div class="help">Verde = confirmar pago. Naranja = mandar al Tribunal. Si das descuento, solo vale para este torneo.</div>
+  ${ps.map(p=>`<div class="pcard"><div class="row" style="justify-content:space-between"><strong>#${p2(p.slot)} ${esc(p.epic)}</strong><span class="tag ${p.paid?'t-ok':'t-w'}">${p.paid?'PAGADO':'PENDIENTE'}</span></div>
+   <div class="mu sm">🔥 Racha: ${p.streak} · Código: ${esc(p.ref||'—')} · Paga: <b>${mx(p.pay)}</b>${p.discount>0?` (descuento ${mx(p.discount)})`:''} · <a style="color:var(--cy)" target="_blank" rel="noopener" href="https://wa.me/52${esc(p.wa)}">${esc(p.wa)}</a></div>
+   <div class="row" style="margin-top:8px"><button class="s ${p.paid?'gh':'gn'}" data-x="pay" data-id="${esc(p.id)}" data-v="${p.paid?0:1}">${p.paid?'Quitar confirmación':'✅ Confirmar Pago'}</button><button class="s gh" data-x="disc" data-id="${esc(p.id)}">🎟️ Dar Descuento a este Boleto</button><button class="s or" data-x="strike-to" data-v="${esc(p.epic)}">⚠️ Aplicar Falta (Strike)</button><button class="s rd" data-x="del" data-id="${esc(p.id)}">${lbl('d'+p.id,'🗑️ Borrar','¿Seguro?')}</button></div></div>`).join('')||'<p class="mu">Todavía no hay inscritos.</p>'}</div>
+ <div class="card"><h2>6. Terminar torneo</h2><div class="help">Primero anota a los ganadores (van al Salón de la Fama). Al terminar: se limpian los inscritos y los descuentos, se levantan las suspensiones ya cumplidas de Strike 1 y 2, y se conservan rachas 🔥, strikes y expulsiones de Strike 3.</div>
+  ${fld('w1','🥇 1.er lugar','',{dl:'dlPlayers'})}${fld('w2','🥈 2.º lugar','',{dl:'dlPlayers'})}${fld('w3','🥉 3.er lugar','',{dl:'dlPlayers'})}
+  <p class="mu sm">👑 Comunidad ganadora de la Guerra (automático): <b>${esc(S.calc.leader||'—')}</b></p>
+  <button class="rd big" data-x="finish">${lbl('fin','🔄 Terminar y Reiniciar Torneo','⚠ Toca otra vez para confirmar')}</button></div>`}
+/* ===== TAB 2 ===== */
+function warRows(){const m={};S.scores.forEach(r=>{if(!r.ref)return;const x=m[r.ref]||(m[r.ref]={ref:r.ref,pts:0,n:0});x.pts+=r.pts;x.n++});return Object.values(m).sort((a,b)=>b.pts-a.pts)}
+const cn=code=>{const c=S.creators.find(x=>x.code===code);return c?c.name:code||'—'};
+function t2(){const s=S.settings,rows=S.scores.slice().sort((a,b)=>b.pts-a.pts),w=warRows();
+ return `<div class="card"><h2>Sistema de puntos</h2><div class="help">Por defecto estilo Fortnite. Cámbialos como quieras.</div><div class="grid g3">${[['pWin','Victoria (Top 1)'],['p2','Top 2'],['p3','Top 3'],['p410','Top 4 a 10'],['p1125','Top 11 a 25'],['pKill','Cada kill']].map(x=>`<div>${fld(x[0],x[1],s[x[0]],{t:'number'})}</div>`).join('')}</div><button class="gn" data-x="save-pts">💾 Guardar puntos</button></div>
+ <div class="card"><h2>➕ Sumar partida</h2><div class="help">Elige al jugador, en qué Top quedó y sus kills. El sistema calcula los puntos y los suma también a la comunidad del código que usó.</div>
+  <label>Jugador</label><select id="g_p"><option value="">Elige…</option>${S.players.slice().sort((a,b)=>a.slot-b.slot).map(p=>`<option value="${esc(p.id)}">#${p2(p.slot)} ${esc(p.epic)}${p.ref?' · '+esc(p.ref):''}</option>`).join('')}</select>
+  <div class="grid g2"><div><label>Quedó en el Top</label><input id="g_t" type="number" min="1" placeholder="1"></div><div><label>Kills</label><input id="g_k" type="number" min="0" value="0"></div></div><div class="ok" id="g_pv"></div><button class="gn big" data-x="addgame">➕ Sumar Partida</button></div>
+ <div class="card"><h2>Marcador individual</h2>${rows.length?`<div class="sc"><table><thead><tr><th>#</th><th>Jugador</th><th>Comunidad</th><th>PJ</th><th>👑</th><th>🎯</th><th>⭐</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td>${i+1}</td><td>${esc(r.epic)}</td><td>${esc(cn(r.ref))}</td><td>${r.games}</td><td>${r.wins}</td><td>${r.kills}</td><td><b>${r.pts}</b></td></tr>`).join('')}</tbody></table></div>`:'<p class="mu">Sin partidas todavía.</p>'}</div>
+ <div class="card"><h2>⚔️ Guerra de Comunidades (en vivo)</h2>${w.length?w.map((x,i)=>`<div class="kv"><span>${i+1}. Team ${esc(cn(x.ref))} · ${x.n} guerrero(s)</span><b>${x.pts} pts</b></div>`).join(''):'<p class="mu">Aún sin comunidades.</p>'}<br><button class="rd" data-x="resetscore">${lbl('rs','Reiniciar Marcador','¿Seguro? Se borra todo')}</button></div>`}
+/* ===== TAB 3 ===== */
+function t3(){const s=S.settings,pe=S.creators.filter(c=>c.status==='pending'),ap=S.creators.filter(c=>c.status==='approved');
+ return `<div class="card"><h2>Rangos y comisiones</h2><div class="help">Los rangos se ganan por jugadores confirmados invitados. Aquí fijas cuántos y cuánto %. (La comisión base de Academy se cambia en la pestaña 5.)</div>
+  <div class="grid g2"><div>${fld('rankPro','Jugadores para Creator Pro',s.rankPro,{t:'number'})}</div><div>${fld('rankElite','Jugadores para Partner Élite',s.rankElite,{t:'number'})}</div><div>${fld('proPct','% comisión Creator Pro',s.proPct,{t:'number',step:'0.1'})}</div><div>${fld('elitePct','% comisión Partner Élite',s.elitePct,{t:'number',step:'0.1'})}</div></div><button class="gn" data-x="save-rank">💾 Guardar rangos</button></div>
+ <div class="card"><h2>📩 Solicitudes nuevas (${pe.length})</h2>${pe.map(c=>`<div class="pcard"><strong>${esc(c.name)}</strong> <span class="plat">${esc(c.platform)}</span> ${c.hasEpicCode?'<span class="gtag">🔑 TIENE CÓDIGO EPIC · QUIERE SER HOST</span>':''}
+  <p class="mu sm" style="margin:6px 0">Seguidores: <b style="color:var(--gold)">${esc(c.followers)}</b> · <a style="color:var(--cy)" target="_blank" rel="noopener" href="${esc(c.url)}">ver canal</a></p>
   <label>Código de Creador único</label><input id="cc_${esc(c.id)}" maxlength="16" autocapitalize="characters" value="${esc(c.name.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,10))}">
-  <div class="row"><button class="s gn" data-ok="${esc(c.id)}">Aprobar</button><button class="s rd" data-no="${esc(c.id)}">${arm==='n'+c.id?'¿Seguro?':'Rechazar'}</button></div></div>`).join('')||'<p class="mu">No hay solicitudes pendientes.</p>'}</div>
-
- <div class="card"><h2>Creadores aprobados (${ap.length})</h2>
- ${ap.map(c=>{const o=owed(c),pd=+c.paidOut||0,left=R(o-pd),msg=encodeURIComponent(`Hola ${c.name}, te escribo de Torneos Fortnite MX. Tu comisión de ${mx(o)} por ${conf(c)} jugador(es) confirmado(s) con tu código ${c.code} ya está lista. ¡Gracias por ser parte del Club!`);
-  return `<div class="pcard"><strong>${esc(c.name)}</strong> <span class="plat">${esc(c.platform)}</span>
-  <div class="kv"><span>Código</span><b style="color:var(--cy)">${esc(c.code)}</b></div><div class="kv"><span>Jugadores confirmados</span><b>${conf(c)}</b></div>
-  <div class="kv"><span>Le toca cobrar</span><b>${mx(o)}</b></div><div class="kv"><span>Ya pagado</span><b>${mx(pd)}</b></div><div class="kv"><span>Pendiente</span><b class="${left>0?'bad':'good'}">${mx(Math.max(0,left))}</b></div>
-  <div class="row" style="margin-top:8px"><button class="s gn" data-cpay="${esc(c.id)}" ${left>0?'':'disabled'}>Marcar como pagado</button><a class="btn s gh" target="_blank" rel="noopener" href="https://wa.me/52${esc(c.wa)}?text=${msg}">WhatsApp</a><button class="s rd" data-crm="${esc(c.id)}">${arm==='r'+c.id?'¿Seguro?':'Quitar'}</button></div></div>`}).join('')||'<p class="mu">Aún no hay creadores aprobados.</p>'}</div>
-
- <div class="card"><h2>Jugadores</h2><div class="sc"><table><thead><tr><th>#</th><th>Epic ID</th><th>WhatsApp</th><th>Código</th><th>Estatus</th><th></th></tr></thead><tbody>
- ${S.players.slice().sort((a,b)=>a.slot-b.slot).map(p=>`<tr><td>#${p2(p.slot)}</td><td>${esc(p.epic)}</td><td><a style="color:var(--cy)" target="_blank" rel="noopener" href="https://wa.me/52${esc(p.wa)}">${esc(p.wa)}</a></td><td>${esc(p.ref||'—')}</td>
- <td><span class="tag ${p.paid?'t-ok':'t-w'}">${p.paid?'PAGADO':'PENDIENTE'}</span></td>
- <td><button class="s ${p.paid?'gh':'gn'}" data-pay="${esc(p.id)}">${p.paid?'Pendiente':'Marcar pagado'}</button> <button class="s rd" data-del="${esc(p.id)}">${arm==='d'+p.id?'¿Seguro?':'Liberar'}</button></td></tr>`).join('')||'<tr><td colspan="6" class="mu">Sin jugadores</td></tr>'}</tbody></table></div><br>
- <button class="rd" id="rs">${arm==='reset'?'Confirmar: borrar TODA la lista':'Reiniciar torneo'}</button></div>`;
-
- const g=i=>$('#f_'+i).value,two=(k,fn)=>{if(arm===k){arm=null;fn()}else{arm=k;panel();setTimeout(()=>{if(arm===k){arm=null;panel()}},4000)}};
- $('#out').onclick=e=>{e.preventDefault();logout()};
- $('#sv').onclick=()=>act({action:'settings',settings:{name:g('name'),date:g('date'),prize:g('prize'),price:g('price'),limit:g('limit'),rules:g('rules'),bank:g('bank'),mp:g('mp'),wa:g('wa'),ig:g('ig'),tt:g('tt')}},'Guardado');
- $('#tg').onclick=()=>act({action:'toggle'});
- ['m_price','m_prize','m_n','m_mode','m_comm'].forEach(i=>$('#'+i).oninput=simPaint);simPaint();
- $('#msave').onclick=()=>{const v=readSim(),c=calc(v);if(c.org<0)return toast('El reparto pasa de 100%. Ajústalo primero.');
-  act({action:'settings',settings:{price:v.price,prizePct:v.prize,commMode:v.mode,[v.mode==='fixed'?'commFixed':'commPct']:v.comm}},'Reparto guardado')};
- $('#mopt').onclick=optimize;$('#m_goal').onkeydown=e=>{if(e.key==='Enter')optimize()};
- document.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>act({action:'creatorApprove',id:b.dataset.ok,code:$('#cc_'+b.dataset.ok).value},'Creador aprobado'));
- document.querySelectorAll('[data-no]').forEach(b=>b.onclick=()=>two('n'+b.dataset.no,()=>act({action:'creatorRemove',id:b.dataset.no})));
- document.querySelectorAll('[data-crm]').forEach(b=>b.onclick=()=>two('r'+b.dataset.crm,()=>act({action:'creatorRemove',id:b.dataset.crm})));
- document.querySelectorAll('[data-cpay]').forEach(b=>b.onclick=()=>act({action:'creatorPay',id:b.dataset.cpay},'Marcado como pagado'));
- document.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{const p=S.players.find(x=>x.id===b.dataset.pay);act({action:'pay',id:p.id,paid:!p.paid})});
- document.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>two('d'+b.dataset.del,()=>act({action:'del',id:b.dataset.del})));
- $('#rs').onclick=()=>two('reset',()=>act({action:'reset'}));
-}
+  <div class="row"><button class="s gn" data-x="cr-ok" data-id="${esc(c.id)}">✅ Aprobar y Activar Código</button><a class="btn s gh" target="_blank" rel="noopener" href="${wl(c.wa,`Hola ${c.name}, soy de ${s.brand}. Recibimos tu solicitud para el Club de Creadores. ¡Bienvenido! Te escribo para continuar.`)}">💬 Contactar por WhatsApp</a><button class="s rd" data-x="cr-rm" data-id="${esc(c.id)}">${lbl('n'+c.id,'❌ Rechazar','¿Seguro?')}</button></div></div>`).join('')||'<p class="mu">No hay solicitudes.</p>'}</div>
+ <div class="card"><h2>🌟 Creadores activos (${ap.length})</h2><div class="help">Marca "Host" a quien te ayuda con salas privadas y pacta su bono. Para que el bono cuente en un torneo, elígelo como Host en la pestaña 1.</div>
+  ${ap.map(c=>{const left=R(c.owed-(+c.paidOut||0));return `<div class="pcard"><div class="row" style="justify-content:space-between"><strong>${esc(c.name)}</strong><span>${c.host?'<span class="gtag">👑 HOST</span> ':''}<span class="plat">${esc(c.platform)}</span> <span class="tag t-ok">${RN[c.rankIdx]}</span></span></div>
+   <div class="mu sm">Código <b style="color:var(--cy)">${esc(c.code)}</b> · ${c.total} jugadores en total · ❤️ ${c.votes||0}${s.host===c.id?' · <b style="color:var(--gold)">Host de este torneo</b>':''}</div>
+   ${chk('h_'+c.id,'👑 Host Oficial de Salas',c.host)}
+   <div class="grid g2"><div><label>Bono pactado</label><select id="f_bm_${esc(c.id)}"><option value="fixed" ${c.bonusMode!=='pct'?'selected':''}>Monto fijo ($ MXN)</option><option value="pct" ${c.bonusMode==='pct'?'selected':''}>% extra sobre sus referidos</option></select></div><div><label>Valor del bono</label><input id="f_bv_${esc(c.id)}" type="number" min="0" step="0.1" value="${esc(c.bonusVal||0)}"></div></div>
+   <button class="s gn" data-x="cr-save" data-id="${esc(c.id)}">💾 Guardar acuerdo</button>
+   <div class="kv"><span>Confirmados con su código (este torneo)</span><b>${c.refs}</b></div><div class="kv"><span>Comisión por referidos</span><b>${mx(c.base)}</b></div><div class="kv"><span>Bono Host</span><b>${mx(c.bonus)}</b></div><div class="kv"><span><b>Total a depositar</b></span><b>${mx(c.owed)}</b></div><div class="kv"><span>Ya depositado</span><b>${mx(c.paidOut||0)}</b></div><div class="kv"><span>Pendiente</span><b class="${left>0?'bad':'good'}">${mx(Math.max(0,left))}</b></div>
+   <div class="row" style="margin-top:8px"><a class="btn s gn" target="_blank" rel="noopener" href="${wl(c.wa,`Hola ${c.name}, te escribo de ${s.brand}. Tu liquidación de este torneo: ${mx(c.owed)} (${c.refs} jugadores confirmados con tu código ${c.code}${c.bonus?` + bono Host ${mx(c.bonus)}`:''}). Ya está lista para depósito. ¡Gracias!`)}">💸 Mandar Resumen de Depósito</a><button class="s" data-x="cr-pay" data-id="${esc(c.id)}" ${left>0?'':'disabled'}>✔️ Marcar Depositado</button><button class="s rd" data-x="cr-rm" data-id="${esc(c.id)}">${lbl('n'+c.id,'Quitar','¿Seguro?')}</button></div></div>`}).join('')||'<p class="mu">Aún no hay creadores activos.</p>'}</div>`}
+/* ===== TAB 4 ===== */
+const sel=(id,arr,v)=>`<select id="${id}">${arr.map(x=>`<option ${x===v?'selected':''}>${x}</option>`).join('')}</select>`;
+function coachCard(c){return `<div class="pcard"><strong>${esc(c.name)}</strong> <span class="plat">${esc(c.platform)}</span> <a style="color:var(--cy);font-size:13px" target="_blank" rel="noopener" href="${esc(c.url)}">canal</a> · <a style="color:var(--cy);font-size:13px" target="_blank" rel="noopener" href="https://wa.me/52${esc(c.wa)}">${esc(c.wa)}</a>
+  <div class="grid g2"><div><label>Rango en Fortnite</label>${sel('cr_'+c.id,RANKS,c.rank)}</div><div><label>Especialidad</label>${sel('cs_'+c.id,SPECS,c.specialty)}</div></div>
+  <label>Horarios</label><input id="ch_${esc(c.id)}" value="${esc(c.schedule||'')}">${chk('cw_'+c.id,'Mostrar su WhatsApp en la página (si no, las clases llegan a tu WhatsApp)',c.showWa)}
+  <div class="row"><button class="s gn" data-x="co-save" data-id="${esc(c.id)}" data-v="${c.status==='pending'?1:0}">${c.status==='pending'?'✅ Aprobar':'💾 Guardar cambios'}</button><button class="s rd" data-x="co-rm" data-id="${esc(c.id)}">${lbl('c'+c.id,c.status==='pending'?'❌ Rechazar':'🗑️ Quitar','¿Seguro?')}</button></div></div>`}
+function t4(){const st=S.strikes,L=[[1,'🟠🔥 Strike 1: Redención','or'],[2,'🟣🖤🔥 Strike 2: Llama Oscura','vi'],[3,'💀🖤🔥 Strike 3: Expulsión','bk']];
+ const pe=S.coaches.filter(c=>c.status==='pending'),ap=S.coaches.filter(c=>c.status==='approved');
+ return `<div class="card"><h2>A. Coaches del Club</h2><div class="help">Los aprobados salen en la pestaña pública COACHES.</div><h3>Solicitudes (${pe.length})</h3>${pe.map(coachCard).join('')||'<p class="mu">Sin solicitudes.</p>'}<h3 style="margin-top:14px">Aprobados (${ap.length})</h3>${ap.map(coachCard).join('')||'<p class="mu">Aún sin coaches.</p>'}</div>
+ <div class="card"><h2>B. 🔥 Tribunal de 3 Faltas</h2><div class="help">Sanciona un Epic ID. Strike 1 y 2 suspenden 1 torneo. Strike 3 es expulsión permanente y pantalla borrosa.</div>
+  <label>Epic ID</label><input id="t_e" list="dlPlayers" value="${esc(TRIB.epic)}"><label>Nivel de falta</label><select id="t_l"><option value="1">🟠🔥 Strike 1: Redención + suspensión 1 torneo</option><option value="2">🟣🖤🔥 Strike 2: Llama Oscura + exhibición + suspensión 1 torneo</option><option value="3">💀🖤🔥 Strike 3: Expulsión permanente</option></select>
+  <label>Motivo</label><input id="t_r" maxlength="200" placeholder="Ej. Uso de aimbot"><label>Link de la prueba</label><input id="t_p" placeholder="https://…"><button class="gn big" data-x="trib-add">⚠️ Aplicar Falta</button></div>
+ ${L.map(l=>`<div class="card"><h2>${l[1]} (${st.filter(x=>x.level===l[0]).length})</h2>${st.filter(x=>x.level===l[0]).map(x=>{const p=S.players.find(y=>y.epic.toLowerCase()===x.epic.toLowerCase());return `<div class="pcard"><strong>${esc(x.epic)}</strong> <span class="mu sm">${x.active?'· suspensión activa':'· sanción cumplida'}</span><div class="mu sm">${esc(x.reason||'—')} ${x.proof?`· <a style="color:var(--cy)" target="_blank" rel="noopener" href="${esc(x.proof)}">prueba</a>`:''}</div>
+   <div class="row" style="margin-top:8px">${p?`<a class="btn s gn" target="_blank" rel="noopener" href="${wl(p.wa,`Hola ${x.epic}, te escribimos de ${S.settings.brand}. Se registró una falta (Strike ${x.level}): ${x.reason||'incumplimiento de reglas'}. ${x.level===3?'Quedas expulsado de por vida de la competencia oficial.':'Quedas suspendido 1 torneo.'}`)}">📲 Enviar Aviso de Falta</a>`:'<button class="s gh" disabled>📲 Sin WhatsApp (no está inscrito)</button>'}${x.level<3?`<button class="s ${L[x.level][2]}" data-x="strike-up" data-id="${esc(x.id)}">⬆️ Subir a siguiente Strike</button>`:''}<button class="s gh" data-x="strike-del" data-id="${esc(x.id)}">🕊️ Perdonar / Quitar Falta</button></div></div>`}).join('')||'<p class="mu">Nadie aquí.</p>'}</div>`).join('')}`}
+/* ===== TAB 5 ===== */
+function t5(){const s=S.settings,c=S.calc,fx=s.commMode==='fixed',cv=fx?s.commFixed:s.commPct,h=hostC();
+ return `<div class="card"><h2>Reparto del dinero</h2><div class="help">Todo editable. "Para ti" es lo que sobra después de premios y comisión.</div>
+  <div class="grid g3"><div><label>Precio ($ MXN)</label><input id="m_price" type="number" min="0" value="${esc(s.price)}"></div><div><label>% Premios</label><input id="m_prize" type="number" min="0" max="100" step="0.1" value="${esc(s.prizePct)}"></div><div><label>Jugadores esperados</label><input id="m_n" type="number" min="1" value="${esc(s.limit)}"></div></div>
+  <div class="grid g2"><div><label>Tipo de comisión</label><select id="m_mode"><option value="pct" ${fx?'':'selected'}>Porcentaje del boleto</option><option value="fixed" ${fx?'selected':''}>Monto fijo por referido</option></select></div><div><label id="m_lbl">Comisión</label><input id="m_comm" type="number" min="0" step="0.1" value="${esc(cv)}"></div></div>
+  <p class="mu sm">${h?`👑 Host asignado: <b>${esc(h.name)}</b> · bono ${h.bonusMode==='pct'?'+'+h.bonusVal+'% extra':mx(h.bonusVal)+' fijos'} (ya incluido en los cálculos).`:'Sin Host asignado en este torneo.'}</p><div id="sim"></div>
+  <button class="gn big" data-x="sim-save">💾 Guardar este reparto en el torneo</button></div>
+ <div class="card"><h2>🤖 Ayudante: ¿cuánto quiero ganar?</h2><div class="help">Dime cuántos jugadores esperas y cuánto quieres ganar libre. Te digo cuánto cobrar.</div>
+  <div class="grid g2"><div><label>Quiero ganar libre ($ MXN)</label><input id="a_g" type="number" min="0" value="1500"></div><div><label>Jugadores que espero</label><input id="a_n" type="number" min="1" value="30"></div></div><button data-x="calc">Calcular reparto ideal</button><div id="opt"></div></div>
+ <div class="card"><h2>Balance en vivo del torneo</h2>
+  <div class="kv"><span>Jugadores confirmados</span><b>${S.players.filter(p=>p.paid).length} de ${S.players.length}</b></div><div class="kv"><span>Dinero recaudado</span><b>${mx(c.gross)}</b></div><div class="kv"><span>Va a premios (${p1(s.prizePct)}%)</span><b>${mx(c.prizes)}</b></div><div class="kv"><span>Comisiones y bonos de creadores</span><b>${mx(c.comm)}</b></div><div class="kv"><span>Ya depositado a creadores</span><b>${mx(c.paidOut)}</b></div><div class="kv"><span>Por depositar</span><b>${mx(Math.max(0,c.comm-c.paidOut))}</b></div><div class="kv"><span><b>Tu ganancia neta real</b></span><b class="${c.net<0?'bad':'good'}">${mx(c.net)}</b></div></div>`}
+function readSim(){return{price:+$('#m_price').value||0,prize:+$('#m_prize').value||0,mode:$('#m_mode').value,comm:+$('#m_comm').value||0,n:Math.max(1,Math.floor(+$('#m_n').value||1))}}
+function hostFix(v){const h=hostC();return h&&h.bonusMode!=='pct'?+h.bonusVal||0:0}
+function hostPct(){const h=hostC();return h&&h.bonusMode==='pct'?+h.bonusVal||0:0}
+function calc(v){const pa=v.price*v.prize/100,ca=v.mode==='fixed'?v.comm:v.price*v.comm/100,hb=v.price*hostPct()/100,org=v.price-pa-ca-hb;return{pa,ca,hb,org,pC:v.price?(ca+hb)/v.price*100:0,pF:v.price?org/v.price*100:0}}
+function simPaint(){const v=readSim(),c=calc(v),HF=hostFix(v),w=x=>Math.max(0,Math.min(100,x));$('#m_lbl').textContent=v.mode==='fixed'?'Comisión por referido ($ MXN)':'Comisión por creador (% del boleto)';
+ const totFree=v.n*c.org-HF,bad=c.org<0||totFree<0;
+ $('#sim').innerHTML=`<div class="mix"><i class="a" style="width:${w(v.prize)}%"></i><i class="b" style="width:${w(c.pC)}%"></i><i class="c" style="width:${bad?0:w(c.pF)}%"></i></div><div class="lg"><span><b style="background:var(--pu)"></b>Premios ${p1(v.prize)}%</span><span><b style="background:var(--cy)"></b>Creadores ${p1(c.pC)}%</span><span><b style="background:var(--gr)"></b>Para ti ${p1(c.pF)}%</span></div>
+ ${bad?`<p class="bad">⚠ Con este reparto no te queda nada (o pierdes). Baja premios o comisión, o sube el precio.</p>`:`<p class="good">Te queda libre el ${p1(c.pF)}% (${mx(c.org)} por boleto con código).</p>`}
+ <div class="kv"><span>Por boleto: premio / creador / tú</span><b>${mx(c.pa)} / ${mx(c.ca+c.hb)} / ${mx(c.org)}</b></div><div class="kv"><span>Con ${v.n} jugadores, todos con código${HF?` (menos bono host ${mx(HF)})`:''}</span><b>Tú: ${mx(totFree)}</b></div><div class="kv"><span>Con ${v.n} jugadores, ninguno con código</span><b>Tú: ${mx(v.n*(v.price-c.pa)-HF)}</b></div><div class="kv"><span>Premio total con ${v.n} jugadores</span><b>${mx(v.n*c.pa)}</b></div>`}
+let OPTS=[];
+function helper(){const G=+$('#a_g').value||0,N=Math.max(1,+$('#a_n').value||1),v=readSim(),HF=hostFix(),HP=hostPct(),fx=v.mode==='fixed';
+ const d=1-v.prize/100-(fx?0:v.comm/100)-HP/100,k=fx?v.comm:0,out=[];
+ const free=(price,prize)=>N*(price-price*prize/100-(fx?v.comm:price*v.comm/100)-price*HP/100)-HF;
+ if(d>0){const pr=Math.ceil(((G+HF)/N+k)/d/5)*5;out.push({t:`Cobrar ${mx(pr)} por boleto`,d:`Con ${p1(v.prize)}% premios y ${N} jugadores (todos con código) te quedan libres ${mx(free(pr,v.prize))}.`,a:{price:pr}})}
+ if(v.price>0){const need=((G+HF)/N+k)/v.price*100,pp=Math.floor((100-(fx?0:v.comm)-HP-need)*10)/10;if(pp>=0)out.push({t:`Dejar premios en ${pp}% (boleto ${mx(v.price)})`,d:`El premio por jugador sería ${mx(v.price*pp/100)} y te quedan libres ${mx(free(v.price,pp))} con ${N} jugadores.`,a:{prizePct:pp}})}
+ if(!out.length)out.push({t:'Con esos porcentajes no alcanza',d:'Baja el % de premios o la comisión primero.'});OPTS=out;
+ $('#opt').innerHTML=out.map((x,i)=>`<div class="opt"><p><strong>${x.t}</strong></p><p class="mu sm">${x.d}</p>${x.a?`<button class="s gn" data-x="apply" data-i="${i}">Aplicar a mi torneo</button>`:''}</div>`).join('')}
+/* ===== TAB 6 ===== */
+function t6(){const s=S.settings;SP=(s.sponsors||[]).map(x=>({...x}));const logo=s.logoVer?'/api/logo?v='+s.logoVer:s.logoUrl;
+ return `<div class="card"><h2>Identidad y logo</h2>${fld('brand','Nombre de la organización',s.brand)}${fld('slogan','Eslogan de portada',s.slogan)}
+  <div class="row" style="align-items:center"><div class="crest big"><div style="background-image:${logo?`url('${esc(logo)}')`:'none'}">${logo?'':'EB'}</div></div><div style="flex:1;min-width:200px"><label>Subir logo desde tu celular o computadora</label><input type="file" id="logoFile" accept="image/*"><div class="help">Se ajusta solo a tamaño ligero.</div></div></div>
+  ${fld('logoUrl','…o pega el link de tu logo',s.logoUrl,{ph:'https://…'})}<button class="s gh" data-x="logo-clear">Quitar logo subido</button></div>
+ <div class="card"><h2>Club y Hosts</h2>${fld('minFollowers','Mínimo de seguidores para el Club',s.minFollowers,{t:'number'})}${fld('clubReq','Requisitos y beneficios (texto de El Club)',s.clubReq,{ta:6})}${fld('hostBenefits','Texto del apartado Hosts de Salas Privadas',s.hostBenefits,{ta:6})}${fld('coachesDesc','Descripción de Coaches',s.coachesDesc,{ta:3})}</div>
+ <div class="card"><h2>Preguntas frecuentes</h2>${fld('faq','FAQ',s.faq,{ta:10,h:'Escribe la pregunta, abajo la respuesta, y deja UNA LÍNEA VACÍA entre cada pregunta.'})}</div>
+ <div class="card"><h2>Frases del Muro Disciplinario</h2><div class="help">Una frase por línea. Cada vez que alguien entra, se muestra una al azar.</div>${fld('phr1','🟠 Strike 1 (redención)',s.phr1,{ta:5})}${fld('phr2','🟣 Strike 2 (advertencia)',s.phr2,{ta:5})}${fld('phr3','💀 Strike 3 (condena)',s.phr3,{ta:4})}</div>
+ <div class="card"><h2>Patrocinadores y tiendas aliadas</h2><div class="help">Aparecen en INICIO. Agrega nombre, oferta y link a su tienda o red.</div><div id="spBox"></div><button class="s gh" data-x="sp-add">➕ Agregar patrocinador</button></div>
+ <div class="card"><h2>Comunidad y redes</h2>${fld('lw','Link del Grupo Oficial de WhatsApp',s.lw,{ph:'https://chat.whatsapp.com/…'})}${fld('tt','Link de TikTok',s.tt,{ph:'https://tiktok.com/@…'})}${fld('ig','Link de Instagram',s.ig,{ph:'https://instagram.com/…'})}${fld('dc','Link de Discord',s.dc,{ph:'https://discord.gg/…'})}${fld('yt','Link de YouTube',s.yt,{ph:'https://youtube.com/@…'})}</div>
+ <button class="gn big" style="font-size:20px;padding:20px" data-x="save-all">💾 Guardar Todo</button>`}
+function spPaint(){$('#spBox').innerHTML=SP.map((x,i)=>`<div class="pcard"><input data-sp="${i}" data-f="name" placeholder="Nombre de la tienda" value="${esc(x.name)}"><input data-sp="${i}" data-f="offer" placeholder="Oferta o promo" value="${esc(x.offer)}"><input data-sp="${i}" data-f="url" placeholder="https://…" value="${esc(x.url)}"><button class="s rd" data-x="sp-del" data-i="${i}">Quitar</button></div>`).join('')||'<p class="mu">Aún sin patrocinadores.</p>'}
+/* ---------- acciones ---------- */
+const TK=['name','mode','date','price','limit','prize','prizeExtra','wa','bank','mp','rules','host'];
+const H={
+ out:()=>logout(),tab:t=>{tab=+t.dataset.v;sessionStorage.setItem('ebTab',tab);panel()},
+ 'save-t':()=>saveK(TK,'Torneo guardado'),toggle:()=>act({action:'toggle'}),
+ 'save-live':()=>saveK(['liveOn','liveName','liveUrl'],'Banner guardado'),'save-bounty':()=>saveK(['bountyOn','bountyEpic','bountyReward'],'Bounty guardado'),
+ anuncio:()=>{const s=S.settings;const t=`🔥 ${s.name} 🔥\n🎮 Modo: ${s.mode}\n📅 ${new Date(s.date).toLocaleString('es-MX',{dateStyle:'full',timeStyle:'short'})}\n🎟️ Entrada: $${s.price} MXN\n🏆 Premio: ${s.prize}\n👥 Cupos: ${s.limit}\n📲 Aparta tu lugar: ${location.origin}\n¡${s.brand}! 💥`;navigator.clipboard.writeText(t).then(()=>toast('✅ Anuncio copiado')).catch(()=>prompt('Copia este texto:',t))},
+ pay:t=>act({action:'pay',id:t.dataset.id,paid:t.dataset.v==='1'}),
+ disc:t=>{const p=S.players.find(x=>x.id===t.dataset.id),v=prompt(`¿Cuántos $ MXN descontar a ${p.epic}? (0 para quitar)`,p.discount||0);if(v!==null)act({action:'discount',id:p.id,amount:v},'Descuento aplicado')},
+ del:t=>two('d'+t.dataset.id,()=>act({action:'del',id:t.dataset.id})),
+ 'strike-to':t=>{TRIB.epic=t.dataset.v;tab=4;sessionStorage.setItem('ebTab',4);panel();window.scrollTo(0,0)},
+ finish:()=>two('fin',()=>act({action:'finish',first:gv('w1'),second:gv('w2'),third:gv('w3')},'Torneo terminado y reiniciado')),
+ 'save-pts':()=>saveK(['pWin','p2','p3','p410','p1125','pKill'],'Puntos guardados'),
+ addgame:()=>act({action:'scoreAdd',id:$('#g_p').value,top:$('#g_t').value,kills:$('#g_k').value},'Partida sumada'),
+ resetscore:()=>two('rs',()=>act({action:'scoreReset'},'Marcador reiniciado')),
+ 'save-rank':()=>saveK(['rankPro','rankElite','proPct','elitePct'],'Rangos guardados'),
+ 'cr-ok':t=>act({action:'creatorApprove',id:t.dataset.id,code:$('#cc_'+t.dataset.id).value},'Creador aprobado'),
+ 'cr-rm':t=>two('n'+t.dataset.id,()=>act({action:'creatorRemove',id:t.dataset.id})),
+ 'cr-save':t=>{const i=t.dataset.id;act({action:'creatorSave',id:i,host:gv('h_'+i),bonusMode:$('#f_bm_'+i).value,bonusVal:$('#f_bv_'+i).value},'Acuerdo guardado')},
+ 'cr-pay':t=>act({action:'creatorPay',id:t.dataset.id},'Marcado como depositado'),
+ 'co-save':t=>{const i=t.dataset.id;act({action:'coachSave',id:i,rank:$('#cr_'+i).value,specialty:$('#cs_'+i).value,schedule:$('#ch_'+i).value,showWa:gv('cw_'+i),approve:t.dataset.v==='1'},t.dataset.v==='1'?'Coach aprobado':'Coach guardado')},
+ 'co-rm':t=>two('c'+t.dataset.id,()=>act({action:'coachRemove',id:t.dataset.id})),
+ 'trib-add':()=>{TRIB.epic='';act({action:'strike',epic:$('#t_e').value,level:$('#t_l').value,reason:$('#t_r').value,proof:$('#t_p').value},'Falta aplicada')},
+ 'strike-up':t=>act({action:'strikeUp',id:t.dataset.id},'Subió de nivel'),'strike-del':t=>act({action:'strikeDel',id:t.dataset.id},'Falta perdonada'),
+ 'sim-save':()=>{const v=readSim(),c=calc(v);if(c.org<0)return toast('⚠ El reparto pasa de 100%. Ajústalo primero.');act({action:'settings',settings:{price:v.price,prizePct:v.prize,commMode:v.mode,[v.mode==='fixed'?'commFixed':'commPct']:v.comm}},'Reparto guardado')},
+ calc:helper,apply:t=>act({action:'settings',settings:OPTS[+t.dataset.i].a},'Valores aplicados al torneo'),
+ 'save-all':()=>{const ks=['brand','slogan','logoUrl','minFollowers','clubReq','hostBenefits','coachesDesc','faq','phr1','phr2','phr3','lw','tt','ig','dc','yt'];act({action:'settings',settings:{...keys(ks),sponsors:SP}},'Todo guardado')},
+ 'logo-clear':()=>act({action:'logoClear'},'Logo quitado'),'sp-add':()=>{SP.push({name:'',offer:'',url:''});spPaint()},'sp-del':t=>{SP.splice(+t.dataset.i,1);spPaint()}};
+document.addEventListener('click',e=>{const t=e.target.closest('[data-x]');if(!t)return;if(t.tagName==='A'&&t.dataset.x==='out')e.preventDefault();H[t.dataset.x]&&H[t.dataset.x](t)});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset&&t.dataset.sp!=null)SP[+t.dataset.sp][t.dataset.f]=t.value;if(t.id&&t.id[0]==='m'&&t.id[1]==='_')simPaint();
+ if(t.id==='g_p'||t.id==='g_t'||t.id==='g_k'){const p=S.players.find(x=>x.id===$('#g_p').value),tp=+$('#g_t').value||0,k=+$('#g_k').value||0,s=S.settings,pt=tp===1?s.pWin:tp===2?s.p2:tp===3?s.p3:tp<=10&&tp>0?s.p410:tp<=25&&tp>0?s.p1125:0;$('#g_pv').textContent=p&&tp?`Esta partida le da ${pt+k*s.pKill} puntos a ${p.epic}${p.ref?' y a Team '+cn(p.ref):''}`:''}});
+document.addEventListener('change',e=>{if(e.target.id==='logoFile'&&e.target.files[0]){const f=e.target.files[0],img=new Image();img.onload=()=>{const k=Math.min(1,256/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);let d=c.toDataURL('image/png');if(d.length>440000)d=c.toDataURL('image/jpeg',.85);act({action:'logo',dataUrl:d},'Logo subido')};img.onerror=()=>toast('⚠ No se pudo leer la imagen');img.src=URL.createObjectURL(f)}});
+const _panel=panel;panel=function(){_panel();if(tab===6)spPaint()};
 T?load():login();
 </script></body></html>

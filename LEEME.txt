@@ -1,7 +1,8 @@
-TORNEOS FORTNITE MX (con Club de Creadores) - pasos para publicar en Netlify
+ELITE BATTLE - pasos para publicar en Netlify
 
 SI YA TENIAS EL SITIO PUBLICADO: sube estos archivos encima de los anteriores (mismo repositorio) y Netlify
-republica solo. Tus jugadores y torneos guardados NO se borran; los campos nuevos se completan solos.
+republica solo. Tus jugadores, creadores y torneos guardados NO se borran; los campos nuevos se completan solos.
+Tus 3 variables (ADMIN_USER, ADMIN_PASS, SESSION_SECRET) siguen funcionando igual.
 
 SI ES NUEVO:
 1. Crea un repositorio PRIVADO en GitHub y sube TODOS estos archivos (index.html, admin.html, style.css,
@@ -12,10 +13,10 @@ SI ES NUEVO:
      ADMIN_PASS      (tu contraseña larga)
      SESSION_SECRET  (una cadena larga al azar)
    Luego: Deploys > Trigger deploy > Deploy site.
-4. Tu pagina publica es la raiz del sitio. El panel esta en /admin
-5. Antes de abrir inscripciones: entra al panel, pon tus datos de cobro y links, y pulsa "Reiniciar torneo"
-   para borrar los 5 jugadores de ejemplo.
+4. Tu pagina publica es la raiz del sitio. El panel esta en /admin.html
+5. Antes de abrir inscripciones: entra al panel, pon tus datos y pulsa "Terminar y Reiniciar Torneo" para borrar
+   los 5 jugadores de ejemplo (si no hay ganadores que anotar, deja los campos vacios).
 
-ENLACES DE CREADOR: tu-sitio.netlify.app/?ref=CODIGO  (el codigo se llena solo en el formulario)
+ENLACES DE CREADOR: tu-sitio.netlify.app/?ref=CODIGO  (abre Torneo Actual y llena el codigo solo)
 
 NUNCA pongas el usuario ni la contraseña dentro de los archivos.

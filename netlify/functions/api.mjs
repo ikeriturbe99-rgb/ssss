@@ -8,7 +8,7 @@ const DEF = {
   name: "TORNEO RELÁMPAGO SOLITARIO #01", mode: "Battle Royale Solitario", date: "2026-12-05T20:00",
   prize: "1 SKIN DE FORTNITE A ELECCIÓN (Hasta 1,500 Pavos)", prizeExtra: "", price: 50, limit: 50, open: true,
   rules: "Servidor: NA-Central\nProhibido el teaming y cualquier tipo de hack\nManda tu comprobante dentro de 30 minutos o se libera tu lugar\nEl código de la sala privada te llega por WhatsApp cuando tu pago esté confirmado",
-  bank: "Mercado Pago\nTitular: (tu nombre)\nCLABE: (tu CLABE de 18 dígitos)", mp: "", wa: "524438391281", host: "",
+  bank: "Mercado Pago\nTitular: (tu nombre)\nCLABE: (tu CLABE de 18 dígitos)", mp: "", wa: "524438391281", host: "", payBank: "Mercado Pago", payHolder: "", payClabe: "",
   liveOn: false, liveName: "", liveUrl: "", bountyOn: false, bountyEpic: "", bountyReward: "",
   prizePct: 50, commMode: "pct", commPct: 20, proPct: 20, elitePct: 20, commFixed: 10, rankPro: 10, rankElite: 30, minFollowers: 1500,
   pWin: 60, p2: 53, p3: 49, p410: 35, p1125: 20, pKill: 2,
@@ -24,7 +24,7 @@ const DEF = {
 // tipo: s=texto, u=https, n=número, i=entero, p=porcentaje, d=dígitos, b=sí/no, m=modo comisión
 const SCH = {
   brand: ["s", 30], slogan: ["s", 120], logoUrl: ["u"], name: ["s", 80], mode: ["s", 50], date: ["s", 25], prize: ["s", 160], prizeExtra: ["s", 600],
-  price: ["n"], limit: ["i"], open: ["b"], rules: ["s", 1500], bank: ["s", 400], mp: ["u"], wa: ["d"], host: ["s", 60],
+  price: ["n"], limit: ["i"], open: ["b"], rules: ["s", 1500], bank: ["s", 400], payBank: ["s", 60], payHolder: ["s", 80], payClabe: ["s", 40], mp: ["u"], wa: ["d"], host: ["s", 60],
   liveOn: ["b"], liveName: ["s", 60], liveUrl: ["u"], bountyOn: ["b"], bountyEpic: ["s", 30], bountyReward: ["s", 100],
   prizePct: ["p"], commMode: ["m"], commPct: ["p"], proPct: ["p"], elitePct: ["p"], commFixed: ["n"], rankPro: ["i"], rankElite: ["i"], minFollowers: ["i"],
   pWin: ["n"], p2: ["n"], p3: ["n"], p410: ["n"], p1125: ["n"], pKill: ["n"],
@@ -88,8 +88,8 @@ function publicView(st) {
   pub.logo = st.settings.logoVer ? "/api/logo?v=" + st.settings.logoVer : st.settings.logoUrl;
   return {
     settings: pub,
-    players: st.players.map((p) => ({ slot: p.slot, epic: p.epic, paid: p.paid, ref: p.ref, streak: streakOf(st, p.epic) })),
-    creators: st.creators.filter((c) => c.status === "approved").map((c) => ({ id: c.id, name: c.name, platform: c.platform, url: c.url, code: c.code, host: !!c.host, refs: total(st, c), votes: c.votes || 0, rank: rankIdx(st, c) })),
+    players: st.players.map((p) => ({ slot: p.slot, epic: p.epic, paid: p.paid, ref: p.ref, streak: streakOf(st, p.epic), t: p.t })),
+    creators: st.creators.filter((c) => c.status === "approved").map((c) => ({ id: c.id, name: c.name, platform: c.platform, url: c.url, code: c.code, host: !!c.host, refs: total(st, c), votes: c.votes || 0, rank: rankIdx(st, c), since: c.approvedAt || c.t || 0 })),
     coaches: st.coaches.filter((c) => c.status === "approved").map((c) => ({ id: c.id, name: c.name, platform: c.platform, url: c.url, rank: c.rank, specialty: c.specialty, schedule: c.schedule, wa: c.showWa ? c.wa : "" })),
     hall: st.hall.slice(0, 10),
     strikes: st.strikes.map((x) => ({ id: x.id, epic: x.epic, level: x.level, reason: x.reason, proof: x.level >= 2 ? x.proof : "", active: x.active })),
@@ -141,6 +141,10 @@ function applySettings(cur, s) {
       : t === "d" ? String(v).replace(/\D/g, "").slice(0, 15) : t === "b" ? !!v : v === "fixed" ? "fixed" : "pct";
   }
   for (const k of ["name", "brand"]) if (!o[k]) o[k] = cur[k];
+  if (["payBank", "payHolder", "payClabe"].some((k) => s[k] !== undefined) && s.bank === undefined) {
+    const b = [o.payBank && "Banco: " + o.payBank, o.payHolder && "Titular: " + o.payHolder, o.payClabe && "CLABE: " + o.payClabe].filter(Boolean).join("\n");
+    if (b) o.bank = b;
+  }
   o.limit = Math.max(1, o.limit); o.rankPro = Math.max(1, o.rankPro); o.rankElite = Math.max(1, o.rankElite);
   if (Array.isArray(s.sponsors)) o.sponsors = s.sponsors.slice(0, 24).map((x) => ({ name: clean(x.name, 40), offer: clean(x.offer, 140), url: url(x.url) })).filter((x) => x.name);
   return o;
@@ -253,21 +257,36 @@ export default async (req, ctx) => {
         const pts = placePts(s, top) + kills * s.pKill, k = p.epic.toLowerCase();
         let r = st.scores.find((x) => x.key === k); if (!r) { r = { key: k, epic: p.epic, ref: p.ref, games: 0, wins: 0, kills: 0, pts: 0 }; st.scores.push(r); }
         r.ref = p.ref || r.ref; r.games++; r.wins += top === 1 ? 1 : 0; r.kills += kills; r.pts += pts;
+      } else if (a === "scoreSet") {
+        const p = find(st.players), g = Math.floor(num(b.games, 0)), w = Math.floor(num(b.wins, 0)), kl = Math.floor(num(b.kills, 0));
+        if (!p) return J({ error: "Jugador no encontrado." }, 404);
+        const k = p.epic.toLowerCase();
+        let r = st.scores.find((x) => x.key === k); if (!r) { r = { key: k, epic: p.epic, ref: p.ref, games: 0, wins: 0, kills: 0, pts: 0 }; st.scores.push(r); }
+        if (r.extra === undefined) r.extra = r.pts - (r.wins * s.pWin + r.kills * s.pKill);
+        r.ref = p.ref || r.ref; r.games = Math.max(g, w); r.wins = w; r.kills = kl; r.pts = w * s.pWin + kl * s.pKill + r.extra;
       } else if (a === "scoreReset") st.scores = [];
-      else if (a === "finish") {
-        const w = (v) => clean(v, 30);
-        st.hall.unshift({ id: uid(), date: Date.now(), name: s.name, first: w(b.first), second: w(b.second), third: w(b.third), community: warLeader(st) });
+      else if (a === "crown") {
+        const w = (v) => clean(v, 30), tid = s.name + "|" + s.date;
+        const e = { id: uid(), tid, date: Date.now(), name: s.name, first: w(b.first), second: w(b.second), third: w(b.third), community: warLeader(st) };
+        if (st.hall[0] && st.hall[0].tid === tid) st.hall[0] = e; else st.hall.unshift(e);
         st.hall = st.hall.slice(0, 30);
+      } else if (a === "coachAdd") {
+        const name = clean(b.name, 40), link = url(b.url), wa = String(b.wa || "").replace(/\D/g, "");
+        if (name.length < 3 || !PLATFORMS.includes(b.platform) || !link || !RANKS.includes(b.rank) || !SPECS.includes(b.specialty)) return J({ error: "Completa nombre, plataforma, link (https), rango y especialidad." }, 400);
+        if (wa && wa.length !== 10) return J({ error: "El WhatsApp debe tener 10 dígitos (o déjalo vacío)." }, 400);
+        st.coaches.push({ id: uid(), name, platform: b.platform, url: link, rank: b.rank, specialty: b.specialty, followers: "", wa, schedule: clean(b.schedule, 120), showWa: !!b.showWa && !!wa, status: "approved", t: Date.now() });
+      }
+      else if (a === "finish") {
         st.players.filter((p) => p.paid).forEach((p) => { const k = p.epic.toLowerCase(); const x = st.streaks[k] || { epic: p.epic, count: 0 }; x.count++; st.streaks[k] = x; });
         st.creators.forEach((c) => { c.lifetime = (c.lifetime || 0) + refPlayers(st, c).length; c.paidOut = 0; });
         st.strikes.forEach((x) => { if (x.level < 3) x.active = false; });
-        st.players = [];
+        st.players = []; st.scores = [];
       } else if (a === "creatorApprove") {
         const c = find(st.creators), code = normCode(b.code);
         if (!c) return J({ error: "Solicitud no encontrada." }, 404);
         if (code.length < 3) return J({ error: "El código debe tener al menos 3 letras o números." }, 400);
         if (st.creators.some((x) => x.id !== c.id && x.code === code)) return J({ error: "Ese código ya lo usa otro creador." }, 409);
-        c.code = code; c.status = "approved";
+        c.code = code; c.status = "approved"; c.approvedAt = Date.now();
       } else if (a === "creatorRemove") { st.creators = st.creators.filter((x) => x.id !== b.id); if (s.host === b.id) s.host = ""; }
       else if (a === "creatorSave") { const c = find(st.creators); if (c) { c.host = !!b.host; c.bonusMode = b.bonusMode === "pct" ? "pct" : "fixed"; c.bonusVal = num(b.bonusVal, 0); if (!c.host && s.host === c.id) s.host = ""; } }
       else if (a === "creatorPay") { const c = find(st.creators); if (c) c.paidOut = owedParts(st, c).owed; }

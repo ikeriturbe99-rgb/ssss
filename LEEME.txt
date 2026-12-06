@@ -14,8 +14,8 @@ SI ES NUEVO:
      SESSION_SECRET  (una cadena larga al azar)
    Luego: Deploys > Trigger deploy > Deploy site.
 4. Tu pagina publica es la raiz del sitio. El panel esta en /admin.html
-5. Antes de abrir inscripciones: entra al panel, pon tus datos y pulsa "Terminar y Reiniciar Torneo" para borrar
-   los 5 jugadores de ejemplo (si no hay ganadores que anotar, deja los campos vacios).
+5. Antes de abrir inscripciones: entra al panel, pon tus datos y en la pestaña "Puntos FNCS" pulsa "Reiniciar Torneo" para borrar
+   los 5 jugadores de ejemplo (corona campeones antes si ya hubo final).
 
 ENLACES DE CREADOR: tu-sitio.netlify.app/?ref=CODIGO  (abre Torneo Actual y llena el codigo solo)
 

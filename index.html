@@ -23,11 +23,16 @@
 <div class="w">
 
 <!-- INICIO -->
-<section class="pg" id="p-inicio"><div id="hero"><div class="sk"></div><div class="sk" style="height:60px"></div></div>
+<section class="pg" id="p-inicio">
+ <div id="hero"><div class="sk"></div><div class="sk" style="height:60px"></div></div>
+ <div id="lobby"><div class="sk" style="height:220px"></div></div>
+ <div class="cmd">
+  <div class="card"><h2>⚔️ Guerra de Comunidades en Vivo</h2><div id="warLive"></div><a class="btn s gh" href="#/marcador" style="margin-top:14px">Ver Marcador FNCS</a></div>
+  <div class="card"><h2>📡 Radar de Actividad</h2><div class="radar" id="radar"></div></div>
+ </div>
+ <div class="card"><h2>🏆 Salón de la Fama</h2><div id="hall"></div>
+  <div class="trust"><span>💸 Pagos al terminar la final</span><span>⚡ Salas NA-Central sin lag</span><span>🚫 Cero tolerancia a trampas</span></div></div>
  <div class="card"><h2>🔍 Consulta tu Racha y Pase</h2><div class="srch"><input id="q" placeholder="Escribe tu Epic ID" autocomplete="off"><button id="qbtn">Buscar</button></div><div id="qres"></div></div>
- <div class="card"><h2>En vivo</h2><div class="grid g4" id="stats"></div></div>
- <div class="grid g3" id="quick"></div>
- <div class="card"><h2>🏆 Salón de la Fama</h2><div id="hall"></div></div>
  <div class="card" id="sp-card" hidden><h2>Patrocinadores y Tiendas Aliadas</h2><div class="grid ga" id="spons"></div></div>
 </section>
 
@@ -141,17 +146,39 @@ function paint(){const s=P.settings;
  const lv=$('#live');lv.hidden=!(s.liveOn&&s.liveUrl);lv.innerHTML=`🔴 EN VIVO AHORA: ${esc(s.liveName||s.brand)} está transmitiendo — <a target="_blank" rel="noopener" href="${esc(s.liveUrl)}">Ver Directo</a>`;
  const ug=$('#urg');ug.hidden=!(isOpen()&&left()<10);ug.textContent='🔥 ¡ÚLTIMOS LUGARES DISPONIBLES! Aparta antes de que se llene';
  const open=isOpen(),pd=P.players.filter(p=>p.paid).length;
- $('#hero').innerHTML=`<div class="hero"><div style="display:flex;justify-content:center"><div class="crest big"><div id="crestB"></div></div></div><h1 class="metal">${esc(s.brand)}</h1><p class="lead">${esc(s.slogan)}</p>
-  <span class="badge ${open?'on':'off'}"><i></i>${open?'INSCRIPCIONES ABIERTAS':'CUPOS LLENOS'}</span><h3 style="margin-top:14px">${esc(s.name)}</h3><div class="cd" id="cd"></div>
-  <div class="row" style="justify-content:center"><a class="btn" style="width:auto;padding:14px 26px" href="#/torneo">APARTAR MI LUGAR</a><button class="pill" data-a="join" data-v="creator">Únete al Club</button></div></div>`;crest($('#crestB'),s.logo);
- $('#stats').innerHTML=[[P.players.length,'Inscritos'],[pd,'Confirmados'],[P.creators.length,'Creadores'],[P.hall.length,'Torneos en el Salón']].map(x=>`<div class="stat"><b>${x[0]}</b><span>${x[1]}</span></div>`).join('');
- $('#quick').innerHTML=[['torneo','🎮','Torneo Actual','Inscríbete y revisa premios'],['marcador','📊','Marcador FNCS','Puntos y Guerra de Comunidades'],['club','🌟','El Club','Gana comisiones como creador'],['coaches','🎓','Coaches','Clases gratis'],['comunidad','💬','Comunidad','WhatsApp, redes y Muro']].map(x=>`<a class="card qa" href="#/${x[0]}" style="text-decoration:none;color:inherit"><div class="ic">${x[1]}</div><h3>${x[2]}</h3><span class="mu sm">${x[3]}</span></a>`).join('');
- $('#hall').innerHTML=P.hall.length?P.hall.slice(0,3).map(h=>`<div class="hall"><div class="mu sm">${esc(h.name)} · ${new Date(h.date).toLocaleDateString('es-MX')}</div><div class="pod" style="margin-top:8px"><div><span class="m">🥈</span><br>${esc(h.second||'—')}</div><div class="p1"><span class="m">🥇</span><br><b>${esc(h.first||'—')}</b></div><div><span class="m">🥉</span><br>${esc(h.third||'—')}</div></div>${h.community?`<div class="camp">👑 Comunidad Campeona: ${esc(h.community)}</div>`:''}</div>`).join(''):'<p class="mu">Aquí aparecerán los campeones de cada torneo.</p>';
+ $('#hero').innerHTML=`<div class="hero cmp"><div style="display:flex;justify-content:center"><div class="crest big"><div id="crestB"></div></div></div><h1 class="metal">${esc(s.brand)}</h1><p class="lead">${esc(s.slogan)}</p></div>`;crest($('#crestB'),s.logo);
+ const L0=Math.max(1,s.limit);
+ $('#lobby').innerHTML=`<div class="lobby"><div class="lb-top"><span class="lb-tag">LOBBY DEL TORNEO</span><span class="badge ${open?'on':'off'}"><i></i>${open?'INSCRIPCIONES ABIERTAS':'CUPOS LLENOS'}</span></div>
+  <div class="lb-tname">${esc(s.name)}</div><small class="mu">PREMIO TOTAL</small><div class="lb-prize">${esc(s.prize)}</div>
+  <div class="lb-chips"><span>🎮 ${esc(s.mode)}</span><span>🎟️ $${esc(s.price)} MXN</span>${s.hostName?`<span>👑 Host: ${esc(s.hostName)}</span>`:''}</div>
+  <div class="cd" id="cd"></div>
+  <div class="lb-row"><b>${pd} / ${L0} jugadores confirmados</b><span class="mu">${left()>0?`quedan ${left()}`:'sin lugares'}</span></div><div class="bar2"><i style="width:${Math.min(100,pd/L0*100)}%"></i></div>
+  <a class="btn lb-btn" href="#/torneo">🎮 ENTRAR AL LOBBY (INSCRIBIRME)</a></div>`;
+ paintInicio();
+ $('#hall').innerHTML=P.hall.length?P.hall.slice(0,3).map(h=>`<div class="hall"><div class="mu sm">${esc(h.name)} · ${new Date(h.date).toLocaleDateString('es-MX')}</div><div class="pod" style="margin-top:8px"><div><span class="m">🥈</span><br>${esc(h.second||'—')}</div><div class="p1"><span class="m">🥇</span><br><b>${esc(h.first||'—')}</b></div><div><span class="m">🥉</span><br>${esc(h.third||'—')}</div></div>${h.community?`<div class="camp">👑 Comunidad Campeona: ${esc(h.community)}</div>`:''}</div>`).join(''):'<div class="trophy"><div class="t">🏆</div><p>👑 El trono está esperando dueño</p><small>El campeón de este torneo inaugurará el Salón de la Fama</small></div>';
  $('#sp-card').hidden=!s.sponsors.length;$('#spons').innerHTML=s.sponsors.map(x=>`<div class="sp"><strong>${esc(x.name)}</strong><span class="mu">${esc(x.offer)}</span>${x.url?`<a class="btn s gh" target="_blank" rel="noopener" href="${esc(x.url)}">Visitar tienda</a>`:''}</div>`).join('');
  paintTorneo();paintMarcador();paintClub();paintCoaches();paintComunidad();clock();
  const w=$('#wafl');w.hidden=!s.wa;w.href=wl(s.wa,'Hola, tengo una duda sobre el torneo.');
  const r=new URLSearchParams(location.search).get('ref');if(r&&!$('#rc').value)$('#rc').value=r.toUpperCase().replace(/[^A-Z0-9_-]/g,'').slice(0,16)}
 function clock(){clearInterval(cdT);const f=()=>{const e=$('#cd');if(!e)return;const d=Math.max(0,new Date(P.settings.date)-Date.now())/1e3|0;e.innerHTML=[['Días',d/86400|0],['Horas',d%86400/3600|0],['Min',d%3600/60|0],['Seg',d%60]].map(x=>`<div><b>${p2(x[1])}</b><span>${x[0]}</span></div>`).join('')};f();cdT=setInterval(f,1000)}
+/* ---------- inicio: guerra en vivo y radar ---------- */
+const warRows=()=>{const m={};P.scores.forEach(r=>{if(!r.ref)return;const x=m[r.ref]||(m[r.ref]={ref:r.ref,pts:0,n:0});x.pts+=r.pts;x.n++});return Object.values(m).sort((a,b)=>b.pts-a.pts)};
+const hash=s=>[...String(s)].reduce((a,c)=>a+c.charCodeAt(0),0),pick=(a,k)=>a[hash(k)%a.length];
+function ago(t){const m=Math.max(0,(Date.now()-t)/6e4|0);return m<1?'justo ahora':m<60?`hace ${m} min`:m<1440?`hace ${m/60|0} h`:`hace ${m/1440|0} d`}
+function paintInicio(){const w=warRows(),M=['🥇','🥈','🥉','4️⃣'];
+ if(!w.length)$('#warLive').innerHTML='<p class="mu" style="margin:0">Todavía no hay Teams peleando. Entra con el código de tu creador favorito y suma puntos para su comunidad. 💪</p>';
+ else{const a=w[0],b=w[1],tot=a.pts+(b?b.pts:0)||1;
+  $('#warLive').innerHTML=(b?`<div class="vs"><span>Team ${esc(cname(a.ref))}<br><b style="color:var(--cy)">${a.pts}</b></span><div class="vsb"><i style="width:${a.pts/tot*100}%"></i></div><span style="text-align:right">Team ${esc(cname(b.ref))}<br><b style="color:#ec4899">${b.pts}</b></span></div>`:`<div class="vs"><span>Team ${esc(cname(a.ref))}</span><div class="vsb"><i style="width:100%"></i></div><span>${a.pts}</span></div>`)
+   +w.slice(0,4).map((x,i)=>`<div class="wrow"><span>${M[i]}</span><span>Team ${esc(cname(x.ref))} · ${x.n} guerrero(s)</span><b>${x.pts}</b><div class="wbar"><i style="width:${x.pts/w[0].pts*100}%"></i></div></div>`).join('')}
+ const ev=[];
+ P.players.forEach(p=>{if(!p.t)return;const e=esc(p.epic);let txt,k='';
+  if(p.paid)txt=pick(['<b>'+e+'</b> ya confirmó, listo pa saltar ✅','<b>'+e+'</b> ya pagó, ¡a la sala! ✅','Pago confirmado de <b>'+e+'</b>, qué rápido ✅'],p.epic);
+  else if(p.streak>=2){txt=pick(['<b>'+e+'</b> regresa con racha 🔥 x'+p.streak+', no falla','Racha 🔥 x'+p.streak+' para <b>'+e+'</b>, ya es de la casa'],p.epic);k='f'}
+  else txt=pick(['<b>'+e+'</b> apartó el lugar #'+p2(p.slot)+' 🎮','<b>'+e+'</b> se anotó, lugar #'+p2(p.slot),'Ya cayó <b>'+e+'</b> al lobby, lugar #'+p2(p.slot)+' 🔥'],p.epic);
+  ev.push({t:p.t,h:txt,k})});
+ P.creators.forEach(c=>{if(c.since)ev.push({t:c.since,k:'c',h:pick(['<b>'+esc(c.name)+'</b> ya es creador del Club ('+esc(c.platform)+') 🎥 — código: <b>'+esc(c.code)+'</b>','Bienvenido al Club, <b>'+esc(c.name)+'</b> ('+esc(c.platform)+') 🎥 Usa el código <b>'+esc(c.code)+'</b>'],c.name)})});
+ ev.sort((a,b)=>b.t-a.t);
+ $('#radar').innerHTML=ev.slice(0,8).map(x=>`<div class="ev ${x.k}"><span class="dot"></span><div>${x.h}<small>${ago(x.t)}</small></div></div>`).join('')||'<p class="mu" style="margin:0">Aquí va a salir todo lo que pase en el lobby. ¡Sé el primero en anotarte!</p>'}
 /* ---------- torneo ---------- */
 function paintTorneo(){const s=P.settings,open=isOpen(),L=Math.max(1,s.limit),pd=P.players.filter(p=>p.paid).length;
  $('#tdet').innerHTML=`<span class="badge ${open?'on':'off'}"><i></i>${open?'INSCRIPCIONES ABIERTAS':'CUPOS LLENOS'}</span><h1>${esc(s.name)}</h1>
